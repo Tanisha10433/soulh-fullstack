@@ -13,12 +13,16 @@ import Profile from './pages/Profile';
 import Footer from './components/Footer';
 import api from './api';
 
+import { useWebSocket } from './context/WebSocketContext';
+
 function Navbar() {
   const { user, logout } = useAuth();
   const location = useLocation();
+  const { unreadCount, notifications } = useWebSocket();
   const [pendingCount, setPendingCount] = useState(0);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
@@ -26,20 +30,10 @@ function Navbar() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Close mobile menu on navigation
-  useEffect(() => { setMobileOpen(false); }, [location.pathname]);
-
   useEffect(() => {
     if (!user) { setPendingCount(0); return; }
-    const check = () => {
-      api.get('/api/connections/pending').then(r => setPendingCount(r.data.length)).catch(() => {});
-    };
-    check();
-    const interval = setInterval(check, 15000);
-    return () => clearInterval(interval);
-  }, [user]);
-
-  if (location.pathname.startsWith('/chat')) return null;
+    api.get('/api/connections/pending').then(r => setPendingCount(r.data.length)).catch(() => {});
+  }, [user, notifications]); // Refresh count when new notifications arrive
 
   const navLinks = user ? [
     { to: '/dashboard', label: 'Dashboard', badge: pendingCount > 0 ? pendingCount : null },
@@ -63,21 +57,60 @@ function Navbar() {
         }}
       >
         <div className="flex items-center justify-between px-6 py-4">
-          {/* Logo */}
           <Link to="/" className="flex items-center gap-2">
             <span className="text-2xl">🫀</span>
             <div>
               <span className="text-xl font-black gradient-text-teal tracking-tight">SoulH</span>
-              <span className="hidden md:inline text-xs font-semibold ml-2" style={{ color: '#8aada5' }}>Chronic Illness Peer Support</span>
             </div>
           </Link>
 
           {/* Desktop Nav */}
           <div className="hidden md:flex items-center gap-1">
             {user && (
-              <span className="text-sm font-semibold mr-3" style={{ color: '#8aada5' }}>
-                Hi, {user.name?.split(' ')[0]} 👋
-              </span>
+              <div className="relative">
+                <button 
+                  onClick={() => setShowNotifications(!showNotifications)}
+                  className="relative p-2 rounded-xl mr-2 transition hover:bg-teal-50"
+                  style={{ background: 'rgba(13,107,94,0.05)', color: '#0d6b5e' }}
+                >
+                  🔔
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-white font-black animate-bounce"
+                      style={{ background: '#e8776a', fontSize: '10px' }}>
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {showNotifications && (
+                  <div className="absolute right-0 mt-3 w-80 glass p-2 z-[60] shadow-2xl animate-in fade-in slide-in-from-top-2 duration-300">
+                    <div className="flex items-center justify-between p-3 border-b border-teal-50">
+                      <h3 className="font-bold text-sm" style={{ color: '#1a3530' }}>Notifications</h3>
+                      <button onClick={() => setShowNotifications(false)} className="text-xs text-teal-600 font-bold">Close</button>
+                    </div>
+                    <div className="max-h-96 overflow-y-auto">
+                      {notifications.length === 0 ? (
+                        <div className="p-8 text-center">
+                          <p className="text-2xl mb-2">🎈</p>
+                          <p className="text-xs font-semibold" style={{ color: '#8aada5' }}>All caught up!</p>
+                        </div>
+                      ) : (
+                        notifications.map(n => (
+                          <div key={n.id} className="p-3 hover:bg-teal-50/30 rounded-lg transition border-b border-teal-50 last:border-0 cursor-default">
+                            <div className="flex gap-3">
+                              <span className="text-lg">{n.type === 'CONNECTION_REQUEST' ? '🤝' : n.type === 'REQUEST_ACCEPTED' ? '✨' : '📝'}</span>
+                              <div>
+                                <p className="text-xs font-medium leading-relaxed" style={{ color: '#1a3530' }}>{n.message}</p>
+                                <p className="text-[10px] mt-1" style={{ color: '#8aada5' }}>{new Date(n.createdAt).toLocaleTimeString()}</p>
+                              </div>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
             {navLinks.map(link => (
               <Link
@@ -91,7 +124,7 @@ function Navbar() {
               >
                 {link.label}
                 {link.badge && (
-                  <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-white font-black animate-pulse"
+                  <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-white font-black"
                     style={{ background: '#e8776a', fontSize: '10px' }}>
                     {link.badge}
                   </span>
@@ -234,12 +267,16 @@ function AppRoutes() {
   );
 }
 
+import { WebSocketProvider } from './context/WebSocketContext';
+
 function App() {
   return (
     <Router>
       <AuthProvider>
         <ToastProvider>
-          <AppRoutes />
+          <WebSocketProvider>
+            <AppRoutes />
+          </WebSocketProvider>
         </ToastProvider>
       </AuthProvider>
     </Router>

@@ -14,6 +14,7 @@ import java.util.List;
 public class ConnectionService {
 
     private final ConnectionRequestRepository connectionRepo;
+    private final NotificationService notificationService;
 
     public ConnectionRequest sendRequest(User sender, User receiver) {
         if (sender.getId().equals(receiver.getId()))
@@ -21,11 +22,19 @@ public class ConnectionService {
         if (connectionRepo.existsBySenderAndReceiver(sender, receiver))
             throw new RuntimeException("Request already sent.");
 
-        return connectionRepo.save(ConnectionRequest.builder()
+        ConnectionRequest saved = connectionRepo.save(ConnectionRequest.builder()
                 .sender(sender)
                 .receiver(receiver)
                 .status(RequestStatus.PENDING)
                 .build());
+
+        notificationService.createAndSend(
+            receiver, 
+            sender.getName() + " sent you a connection request.", 
+            "CONNECTION_REQUEST"
+        );
+
+        return saved;
     }
 
     // Single JOIN FETCH query — no N+1
@@ -49,7 +58,19 @@ public class ConnectionService {
                 .orElseThrow(() -> new RuntimeException("Request not found"));
         if (!req.getReceiver().getId().equals(me.getId()))
             throw new RuntimeException("Not authorized to respond to this request");
-        req.setStatus("ACCEPT".equalsIgnoreCase(action) ? RequestStatus.ACCEPTED : RequestStatus.REJECTED);
-        return connectionRepo.save(req);
+        
+        boolean isAccept = "ACCEPT".equalsIgnoreCase(action);
+        req.setStatus(isAccept ? RequestStatus.ACCEPTED : RequestStatus.REJECTED);
+        ConnectionRequest saved = connectionRepo.save(req);
+
+        if (isAccept) {
+            notificationService.createAndSend(
+                req.getSender(), 
+                me.getName() + " accepted your connection request!", 
+                "REQUEST_ACCEPTED"
+            );
+        }
+
+        return saved;
     }
 }

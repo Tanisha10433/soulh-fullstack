@@ -14,4 +14,7 @@ public class RegisterRequest {
     private Role role; // USER or DOCTOR
     private String illnessCondition; // Works as specialty for doctors
     private String registrationNumber; // For doctors
+    private Integer experience;
+    private String qualification;
+    private String hospital;
 }

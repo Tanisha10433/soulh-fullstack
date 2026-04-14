@@ -17,6 +17,7 @@ public class MessageService {
 
     private final MessageRepository messageRepository;
     private final ConnectionService connectionService;
+    private final org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
 
     public List<Message> getConversation(User me, User other) {
         return messageRepository.findConversation(me, other);
@@ -30,10 +31,21 @@ public class MessageService {
         if (content == null || content.isBlank()) {
             throw new RuntimeException("Message cannot be empty.");
         }
-        return messageRepository.save(Message.builder()
+        
+        Message saved = messageRepository.save(Message.builder()
                 .sender(sender)
                 .receiver(receiver)
                 .content(content.trim())
                 .build());
+
+        // Broadcast to receiver's private queue
+        // Topic path example: /user/2/queue/messages
+        messagingTemplate.convertAndSendToUser(
+            receiver.getId().toString(), 
+            "/queue/messages", 
+            saved
+        );
+
+        return saved;
     }
 }

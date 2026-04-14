@@ -36,7 +36,10 @@ public class User {
     private Role role;
 
     // Profile fields
-    private String illnessCondition;
+    private String illnessCondition; // Works as specialization for doctors too
+    private Integer experience;
+    private String qualification;
+    private String hospital;
 
     @Column(nullable = false)
     @Builder.Default

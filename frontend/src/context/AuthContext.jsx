@@ -36,14 +36,16 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     const { data } = await api.post('/api/auth/login', { email, password });
     localStorage.setItem('soulh_token', data.token);
+    localStorage.setItem('soulh_refresh_token', data.refreshToken);
     localStorage.setItem('soulh_user', JSON.stringify(data));
     setUser(data);
     return data;
   };
 
-  const register = async (name, email, password, role, illnessCondition, registrationNumber) => {
-    const { data } = await api.post('/api/auth/register', { name, email, password, role, illnessCondition, registrationNumber });
+  const register = async (payload) => {
+    const { data } = await api.post('/api/auth/register', payload);
     localStorage.setItem('soulh_token', data.token);
+    localStorage.setItem('soulh_refresh_token', data.refreshToken);
     localStorage.setItem('soulh_user', JSON.stringify(data));
     setUser(data);
     return data;
@@ -51,6 +53,7 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     localStorage.removeItem('soulh_token');
+    localStorage.removeItem('soulh_refresh_token');
     localStorage.removeItem('soulh_user');
     setUser(null);
   };

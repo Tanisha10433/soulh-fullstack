@@ -16,7 +16,8 @@ export default function Signup() {
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'USER' });
   const [selectedCondition, setSelectedCondition] = useState('');
   const [customCondition, setCustomCondition] = useState('');
-  const [registrationNumber, setRegistrationNumber] = useState('');
+  // Doctor specific fields:
+  const [docFields, setDocFields] = useState({ registrationNumber: '', experience: '', qualification: '', hospital: '' });
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
   const [step, setStep] = useState(1); // 2-step signup
@@ -30,14 +31,26 @@ export default function Signup() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (form.role === 'DOCTOR' && !registrationNumber) {
-      addToast('Please provide your medical registration number.', 'error');
-      return;
+    if (form.role === 'DOCTOR') {
+      if (!docFields.registrationNumber || !docFields.experience || !docFields.qualification || !docFields.hospital || !selectedCondition) {
+        addToast('Please fill all medical specialty fields.', 'error');
+        return;
+      }
     }
     const condition = selectedCondition === 'Other' ? customCondition : selectedCondition;
     setLoading(true);
     try {
-      const data = await register(form.name, form.email, form.password, form.role, condition, form.role === 'DOCTOR' ? registrationNumber : null);
+      const payload = {
+         ...form,
+         illnessCondition: condition,
+         ...(form.role === 'DOCTOR' ? {
+           registrationNumber: docFields.registrationNumber,
+           experience: parseInt(docFields.experience, 10),
+           qualification: docFields.qualification,
+           hospital: docFields.hospital
+         } : {})
+      };
+      const data = await register(payload);
       addToast(`Welcome to SoulH, ${data.name.split(' ')[0]}! 💙`, 'success');
       navigate('/dashboard');
     } catch (err) {
@@ -189,11 +202,31 @@ export default function Signup() {
 
                 <form onSubmit={handleSubmit} className="space-y-5">
                   {form.role === 'DOCTOR' && (
-                    <div>
-                      <label className="field-label">Medical Registration / License Number <span style={{ color: '#dc2626' }}>*</span></label>
-                      <input type="text" required value={registrationNumber}
-                        onChange={e => setRegistrationNumber(e.target.value)}
-                        placeholder="e.g. MCI-123456" className="input-field" />
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="col-span-2">
+                        <label className="field-label">Medical Registration / License Number <span style={{ color: '#dc2626' }}>*</span></label>
+                        <input type="text" required value={docFields.registrationNumber}
+                          onChange={e => setDocFields({...docFields, registrationNumber: e.target.value})}
+                          placeholder="e.g. MCI-123456" className="input-field" />
+                      </div>
+                      <div>
+                        <label className="field-label">Experience (Years) <span style={{ color: '#dc2626' }}>*</span></label>
+                        <input type="number" required min="1" max="70" value={docFields.experience}
+                          onChange={e => setDocFields({...docFields, experience: e.target.value})}
+                          placeholder="e.g. 5" className="input-field" />
+                      </div>
+                      <div>
+                        <label className="field-label">Qualification <span style={{ color: '#dc2626' }}>*</span></label>
+                        <input type="text" required value={docFields.qualification}
+                          onChange={e => setDocFields({...docFields, qualification: e.target.value})}
+                          placeholder="e.g. MBBS, MD" className="input-field" />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="field-label">Hospital/Clinic Name <span style={{ color: '#dc2626' }}>*</span></label>
+                        <input type="text" required value={docFields.hospital}
+                          onChange={e => setDocFields({...docFields, hospital: e.target.value})}
+                          placeholder="Where do you practice?" className="input-field" />
+                      </div>
                     </div>
                   )}
 

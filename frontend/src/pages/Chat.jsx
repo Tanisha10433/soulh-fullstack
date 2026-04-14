@@ -61,10 +61,13 @@ function DateSeparator({ label }) {
 
 const MAX_CHARS = 500;
 
+import { useWebSocket } from '../context/WebSocketContext';
+
 export default function Chat() {
   const { userId } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { stompClient, isConnected } = useWebSocket();
 
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
@@ -91,35 +94,34 @@ export default function Chat() {
       const cached = sessionStorage.getItem(`peer_${userId}`);
       if (cached) setPeer(JSON.parse(cached));
     });
-    fetchMessages();
+    
+    // Initial fetch of history
+    api.get(`/api/messages/conversation/${userId}`)
+      .then(r => setMessages(r.data));
   }, [userId]);
 
-  const fetchMessages = () => {
-    api.get(`/api/messages/conversation/${userId}`)
-      .then(r => {
-        setMessages(r.data);
-        // Check if there are new messages and user is scrolled up
-        if (r.data.length > prevMsgLen.current && prevMsgLen.current > 0) {
-          const area = messagesAreaRef.current;
-          if (area && area.scrollHeight - area.scrollTop - area.clientHeight > 100) {
-            setNewMsgCount(c => c + (r.data.length - prevMsgLen.current));
-            setShowScrollBtn(true);
-          }
+  // WebSocket Subscription
+  useEffect(() => {
+    if (stompClient && isConnected && myId) {
+      const sub = stompClient.subscribe('/user/queue/messages', (msg) => {
+        const newMsg = JSON.parse(msg.body);
+        // Only add if it's from the person we're chatting with or from us
+        if (newMsg.sender.id === parseInt(userId) || newMsg.sender.id === myId) {
+          setMessages(prev => {
+            if (prev.find(m => m.id === newMsg.id)) return prev;
+            return [...prev, newMsg];
+          });
         }
-        prevMsgLen.current = r.data.length;
-      }).catch(() => {});
-  };
+      });
+      return () => sub.unsubscribe();
+    }
+  }, [stompClient, isConnected, myId, userId]);
 
   useEffect(() => {
     if (!showScrollBtn) {
       bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages]);
-
-  useEffect(() => {
-    const interval = setInterval(fetchMessages, 3000);
-    return () => clearInterval(interval);
-  }, [userId]);
 
   const scrollToBottom = () => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -130,15 +132,26 @@ export default function Chat() {
   const sendMessage = async (e) => {
     e?.preventDefault();
     if (!text.trim()) return;
+    if (!stompClient || !isConnected) {
+      alert('Connecting to server... please wait.');
+      return;
+    }
+
     setSending(true);
     try {
-      const { data } = await api.post(`/api/messages/send/${userId}`, { content: text.trim() });
-      setMessages(prev => [...prev, data]);
+      stompClient.publish({
+        destination: '/app/chat.sendMessage',
+        body: JSON.stringify({
+          receiverId: parseInt(userId),
+          content: text.trim(),
+        }),
+      });
+
       setText('');
-      scrollToBottom();
       inputRef.current?.focus();
-    } catch {
-      alert('Could not send. Make sure you are connected with this user first.');
+    } catch (err) {
+      console.error(err);
+      alert('Could not send. Please try again.');
     } finally {
       setSending(false);
     }
@@ -196,7 +209,14 @@ export default function Chat() {
           <div className="flex-1">
             <h2 className="font-bold text-lg leading-tight flex items-center gap-2" style={{ color: '#1a3530' }}>
               {peer ? peer.name : `Peer #${userId}`}
-              {peer?.verified && <span className="badge badge-teal text-xs">✓ Verified</span>}
+              {peer?.verified && (
+                <span className="badge badge-teal text-xs relative group cursor-default">
+                  <span className="opacity-0 group-hover:opacity-100 transition-opacity absolute top-6 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[10px] px-2 py-1 rounded w-36 text-center shadow-lg pointer-events-none z-50">
+                    Officially verified medical credentials by SoulH Admins
+                  </span>
+                  ✓ Verified
+                </span>
+              )}
             </h2>
             <p className="text-xs" style={{ color: '#8aada5' }}>{peer?.illnessCondition || 'Peer Support Chat'}</p>
           </div>

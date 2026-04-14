@@ -17,11 +17,27 @@ import java.util.Map;
 public class AdminController {
 
     private final DoctorVerificationService verificationService;
+    private final com.soulh.repository.ReportRepository reportRepository;
 
     @PreAuthorize("hasAuthority('ADMIN')")
     @GetMapping("/pending")
     public ResponseEntity<List<DoctorVerification>> getPending() {
         return ResponseEntity.ok(verificationService.getPending());
+    }
+
+    @PreAuthorize("hasAuthority('ADMIN')")
+    @GetMapping("/reports")
+    public ResponseEntity<?> getPendingReports() {
+        return ResponseEntity.ok(reportRepository.findByResolvedFalseOrderByCreatedAtDesc());
+    }
+
+    @PreAuthorize("hasAuthority('ADMIN')")
+    @PatchMapping("/reports/{id}/resolve")
+    public ResponseEntity<?> resolveReport(@PathVariable Long id) {
+        var report = reportRepository.findById(id).orElseThrow();
+        report.setResolved(true);
+        reportRepository.save(report);
+        return ResponseEntity.ok().build();
     }
 
     @PreAuthorize("hasAuthority('ADMIN')")

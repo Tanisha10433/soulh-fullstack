@@ -139,9 +139,25 @@ export default function Login() {
               <div className="flex-1 h-px" style={{ background: 'rgba(100,190,175,0.2)' }} />
             </div>
 
-            <Link to="/signup" className="btn-ghost w-full py-3.5 text-sm">
+            <Link to="/signup" className="btn-ghost w-full py-3.5 text-sm mb-6">
               Create a free account
             </Link>
+
+            {/* Quick Demo Logins */}
+            <div className="pt-4 border-t border-teal-100/30">
+              <p className="text-xs font-bold text-slate-400 mb-3 text-center uppercase tracking-widest">Demo Credentials</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setForm({ email: 'dr.arjun@soulh.demo', password: 'Demo@1234' })} className="py-2 px-3 text-xs font-semibold rounded-lg bg-teal-50 text-teal-700 hover:bg-teal-100 transition whitespace-nowrap overflow-hidden text-ellipsis">
+                  👨‍⚕️ Doctor (Verified)
+                </button>
+                <button type="button" onClick={() => setForm({ email: 'priya@soulh.demo', password: 'Demo@1234' })} className="py-2 px-3 text-xs font-semibold rounded-lg bg-orange-50 text-orange-700 hover:bg-orange-100 transition whitespace-nowrap overflow-hidden text-ellipsis">
+                  🙍‍♀️ Patient
+                </button>
+                <button type="button" onClick={() => setForm({ email: 'dr.fatima@soulh.demo', password: 'Demo@1234' })} className="col-span-2 py-2 px-3 text-xs font-semibold rounded-lg bg-red-50 text-red-700 hover:bg-red-100 transition whitespace-nowrap overflow-hidden text-ellipsis">
+                  👨‍⚕️ Doctor (Unverified/Pending)
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

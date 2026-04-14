@@ -20,6 +20,7 @@ public class DoctorVerificationService {
 
     private final DoctorVerificationRepository verificationRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     public DoctorVerification submit(User doctor, String registrationNumber) {
         return verificationRepository.save(DoctorVerification.builder()
@@ -51,13 +52,28 @@ public class DoctorVerificationService {
         User doctor = v.getDoctor();
         doctor.setVerified(true);
         userRepository.save(doctor);
+
+        notificationService.createAndSend(
+            doctor, 
+            "Your professional verification has been APPROVED. You now have the verified badge!", 
+            "VERIFICATION_UPDATE"
+        );
+
         return v;
     }
 
     public DoctorVerification reject(Long id) {
         DoctorVerification v = getById(id);
         v.setStatus(VerificationStatus.REJECTED);
-        return verificationRepository.save(v);
+        DoctorVerification saved = verificationRepository.save(v);
+
+        notificationService.createAndSend(
+            v.getDoctor(), 
+            "Your professional verification was rejected. Please contact support for details.", 
+            "VERIFICATION_UPDATE"
+        );
+
+        return saved;
     }
 
     private DoctorVerification getById(Long id) {

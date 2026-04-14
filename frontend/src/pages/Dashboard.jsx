@@ -24,6 +24,8 @@ export default function Dashboard() {
 
   const [pendingRequests, setPendingRequests] = useState([]);
   const [connections, setConnections] = useState([]);
+  const [doctors, setDoctors] = useState([]);
+  const [discovery, setDiscovery] = useState([]);
   const [activeTab, setActiveTab] = useState('search');
   const [respondingReq, setRespondingReq] = useState({});
 
@@ -31,16 +33,20 @@ export default function Dashboard() {
 
   const loadData = async () => {
     try {
-      const [profileRes, pendingRes, connRes] = await Promise.all([
+      const [profileRes, pendingRes, connRes, doctorsRes, discoveryRes] = await Promise.all([
         api.get('/api/users/me'),
         api.get('/api/connections/pending'),
         api.get('/api/connections'),
+        api.get('/api/users/doctors'),
+        api.get('/api/users/discover')
       ]);
       setProfile(profileRes.data);
       setCondition(profileRes.data.illnessCondition || '');
       setIsPublic(profileRes.data.publicProfile);
       setPendingRequests(pendingRes.data);
       setConnections(connRes.data);
+      setDoctors(doctorsRes.data);
+      setDiscovery(discoveryRes.data);
     } catch (err) {
       logout();
       navigate('/login');
@@ -239,20 +245,64 @@ export default function Dashboard() {
             {/* Tab Bar */}
             <div className="flex gap-1 p-1 rounded-xl" style={{ background: 'rgba(13,107,94,0.06)' }}>
               {[
-                { key: 'search', label: '🔍 Find Peers' },
+                { key: 'search', label: '🔍 Find' },
+                { key: 'discovery', label: '✨ Suggested' },
+                { key: 'doctors', label: '👨‍⚕️ Doctors' },
                 { key: 'pending', label: `🔔 Requests${pendingRequests.length > 0 ? ` (${pendingRequests.length})` : ''}` },
                 { key: 'connections', label: `👥 Connected${connections.length > 0 ? ` (${connections.length})` : ''}` },
               ].map(t => (
                 <button
                   key={t.key}
                   onClick={() => setActiveTab(t.key)}
-                  className="flex-1 py-2 px-2 text-xs transition-all duration-200"
+                  className="flex-1 py-2 px-1 text-[10px] sm:text-xs transition-all duration-200"
                   style={tabStyle(t.key)}
                 >
                   {t.label}
                 </button>
               ))}
             </div>
+
+            {/* DISCOVERY TAB */}
+            {activeTab === 'discovery' && (
+              <div className="space-y-3">
+                <div className="p-3 rounded-xl flex items-center gap-3" style={{ background: 'rgba(13,107,94,0.06)', border: '1px solid rgba(13,107,94,0.1)' }}>
+                  <span className="text-xl">✨</span>
+                  <p className="text-xs font-semibold" style={{ color: '#0d6b5e' }}>People with "{profile.illnessCondition}"</p>
+                </div>
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {discovery.length === 0 ? (
+                    <div className="text-center py-8">
+                      <p className="text-4xl mb-2">🔭</p>
+                      <p className="text-sm" style={{ color: '#8aada5' }}>No suggestions yet. Try updating your profile!</p>
+                    </div>
+                  ) : discovery.map(u => (
+                    <div key={u.id} className="flex items-center justify-between p-3 rounded-xl" style={{ background: 'rgba(255,255,255,0.6)', border: '1px solid rgba(13,107,94,0.1)' }}>
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-black text-white" style={{ background: 'linear-gradient(135deg, #0d6b5e, #0f8b7a)' }}>
+                          {u.name[0].toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="font-semibold text-sm" style={{ color: '#1a3530' }}>{u.name}</p>
+                          <p className="text-[10px]" style={{ color: '#0d6b5e' }}>Shared Condition</p>
+                        </div>
+                      </div>
+                      <button
+                        disabled={sendingReq[u.id] || sentReqs[u.id]}
+                        onClick={() => sendRequest(u.id, u)}
+                        className="text-xs font-bold px-3 py-1.5 rounded-xl transition"
+                        style={{
+                          background: sentReqs[u.id] ? 'rgba(5,150,105,0.1)' : '#0d6b5e',
+                          color: sentReqs[u.id] ? '#047857' : 'white',
+                          border: sentReqs[u.id] ? '1px solid rgba(5,150,105,0.25)' : 'none',
+                        }}
+                      >
+                        {sendingReq[u.id] ? '...' : sentReqs[u.id] ? '✓ Sent' : '+ Connect'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* SEARCH TAB */}
             {activeTab === 'search' && (
@@ -370,6 +420,57 @@ export default function Dashboard() {
               </div>
             )}
 
+            {/* DOCTORS TAB */}
+            {activeTab === 'doctors' && (
+              <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
+                <div className="p-4 rounded-xl mb-3 flex items-center gap-3" style={{ background: 'linear-gradient(135deg, rgba(13,107,94,0.1), rgba(15,139,122,0.05))', border: '1px solid rgba(13,107,94,0.2)' }}>
+                  <div className="text-3xl">👨‍⚕️</div>
+                  <div>
+                    <h3 className="font-bold text-sm" style={{ color: '#1a3530' }}>Ask a Doctor</h3>
+                    <p className="text-xs" style={{ color: '#4a7060' }}>Start a free consultation with verified medical professionals.</p>
+                  </div>
+                </div>
+
+                {doctors.length === 0 ? (
+                  <div className="text-center py-6">
+                    <p className="text-3xl mb-2">🧑‍⚕️</p>
+                    <p className="text-sm" style={{ color: '#8aada5' }}>No verified doctors available right now.</p>
+                  </div>
+                ) : (
+                  doctors.filter(d => d.id !== profile.id).map(doc => (
+                    <div key={doc.id} className="flex items-center justify-between p-4 rounded-xl shadow-sm transition hover:-translate-y-0.5" style={{ background: 'rgba(255,255,255,0.7)', border: '1px solid rgba(13,107,94,0.15)' }}>
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-2xl flex items-center justify-center text-lg font-black text-white" style={{ background: 'linear-gradient(135deg, #0d6b5e, #0f8b7a)' }}>
+                          {doc.name?.[0]?.toUpperCase() || '?'}
+                        </div>
+                        <div>
+                          <p className="font-bold text-sm flex items-center gap-1" style={{ color: '#1a3530' }}>
+                            Dr. {doc.name}
+                            <span className="badge badge-teal py-0 px-1 text-[9px] relative group cursor-default">
+                              <span className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[10px] px-2 py-1 rounded w-36 text-center shadow-lg pointer-events-none z-50">
+                                Officially verified medical credentials by SoulH Admins
+                              </span>
+                              ✓ Verified
+                            </span>
+                          </p>
+                          <p className="text-xs font-semibold" style={{ color: '#0d6b5e' }}>{doc.illnessCondition} • {doc.experience} Yrs</p>
+                          <p className="text-[10px] mt-0.5" style={{ color: '#8aada5' }}>{doc.hospital}</p>
+                        </div>
+                      </div>
+                      <Link
+                        to={`/chat/${doc.id}`}
+                        onClick={() => sessionStorage.setItem(`peer_${doc.id}`, JSON.stringify(doc))}
+                        className="text-xs font-bold px-4 py-2 rounded-xl shadow-sm hover:shadow"
+                        style={{ background: '#0d6b5e', color: 'white' }}
+                      >
+                        Ask
+                      </Link>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+            
             {/* CONNECTIONS TAB */}
             {activeTab === 'connections' && (
               <div className="space-y-2 max-h-60 overflow-y-auto">
@@ -408,9 +509,9 @@ export default function Dashboard() {
         {/* Quick Action Tiles */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
-            { emoji: '💬', label: 'Messages',     to: null,  soon: connections.length === 0 ? 'Connect first' : null },
+            { emoji: '👨‍⚕️', label: 'Consult Expert', onClick: () => setActiveTab('doctors') },
             { emoji: '👥', label: 'My Connections', onClick: () => setActiveTab('connections') },
-            { emoji: '👨‍⚕️', label: 'Doctor Panel', to: user?.role === 'DOCTOR' ? '/doctor' : null, soon: user?.role !== 'DOCTOR' ? 'Doctors only' : null },
+            { emoji: '💬', label: 'Messages',     to: null,  soon: connections.length === 0 ? 'Connect first' : null },
             { emoji: '🗄️', label: 'H2 Database',  to: 'http://localhost:8080/h2-console', external: true },
           ].map(({ emoji, label, to, onClick, soon, external }) => (
             external ? (

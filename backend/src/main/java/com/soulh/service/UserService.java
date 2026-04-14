@@ -36,4 +36,13 @@ public class UserService {
         user.setPublicProfile(isPublicProfile);
         return userRepository.save(user);
     }
+
+    public List<User> discoverPeers(User user) {
+        if (user.getIllnessCondition() == null) return List.of();
+        return userRepository.findByRoleAndIllnessConditionAndIdNotAndIsPublicProfileTrue(
+            com.soulh.model.Role.USER, 
+            user.getIllnessCondition(), 
+            user.getId()
+        );
+    }
 }

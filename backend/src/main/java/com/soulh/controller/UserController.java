@@ -42,4 +42,39 @@ public class UserController {
         boolean isPublic = body.containsKey("publicProfile") ? (Boolean) body.get("publicProfile") : true;
         return ResponseEntity.ok(userService.updateProfile(ud.getUsername(), condition, isPublic));
     }
+
+    private final com.soulh.repository.PatientVerificationRepository patientVerificationRepository;
+
+    @PostMapping("/submit-proof")
+    public ResponseEntity<?> submitVerificationProof(
+            @AuthenticationPrincipal UserDetails ud,
+            @RequestBody Map<String, String> body) {
+        User patient = userService.getByEmail(ud.getUsername());
+        
+        // Check if pending exists
+        var existing = patientVerificationRepository.findByPatient(patient);
+        if (existing.isPresent() && existing.get().getStatus() == com.soulh.model.VerificationStatus.PENDING) {
+            return ResponseEntity.badRequest().body("Validation already pending.");
+        }
+        
+        com.soulh.model.PatientVerification pv = existing.orElse(new com.soulh.model.PatientVerification());
+        pv.setPatient(patient);
+        pv.setProofUrl(body.getOrDefault("proofUrl", "https://example.com/dummy-medical-record.pdf"));
+        pv.setStatus(com.soulh.model.VerificationStatus.PENDING);
+        
+        return ResponseEntity.ok(patientVerificationRepository.save(pv));
+    }
+
+    private final com.soulh.repository.UserRepository userRepository;
+
+    @GetMapping("/doctors")
+    public ResponseEntity<?> getVerifiedDoctors() {
+        return ResponseEntity.ok(userRepository.findByRoleAndIsVerifiedTrue(com.soulh.model.Role.DOCTOR));
+    }
+
+    @GetMapping("/discover")
+    public ResponseEntity<?> discoverPeers(@AuthenticationPrincipal UserDetails ud) {
+        User me = userService.getByEmail(ud.getUsername());
+        return ResponseEntity.ok(userService.discoverPeers(me));
+    }
 }

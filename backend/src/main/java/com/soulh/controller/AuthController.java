@@ -29,4 +29,22 @@ public class AuthController {
     public ResponseEntity<AuthResponse> login(@RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
     }
+
+    private final com.soulh.service.RefreshTokenService refreshTokenService;
+    private final com.soulh.security.JwtUtil jwtUtil;
+    private final org.springframework.security.core.userdetails.UserDetailsService userDetailsService;
+
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refreshToken(@RequestBody com.soulh.dto.TokenRefreshRequest request) {
+        String requestRefreshToken = request.getRefreshToken();
+
+        return refreshTokenService.findByToken(requestRefreshToken)
+                .map(refreshTokenService::verifyExpiration)
+                .map(com.soulh.model.RefreshToken::getUser)
+                .map(user -> {
+                    String token = jwtUtil.generateToken(userDetailsService.loadUserByUsername(user.getEmail()));
+                    return ResponseEntity.ok(new com.soulh.dto.TokenRefreshResponse(token, requestRefreshToken));
+                })
+                .orElseThrow(() -> new RuntimeException("Refresh token is not in database!"));
+    }
 }

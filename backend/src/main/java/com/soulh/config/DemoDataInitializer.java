@@ -27,6 +27,7 @@ public class DemoDataInitializer implements ApplicationRunner {
     private final ConnectionRequestRepository connectionRepo;
     private final MessageRepository messageRepo;
     private final DoctorVerificationRepository verificationRepo;
+    private final com.soulh.repository.PatientVerificationRepository patientVerificationRepo;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -84,6 +85,22 @@ public class DemoDataInitializer implements ApplicationRunner {
                 .role(Role.ADMIN).illnessCondition(null)
                 .isPublicProfile(false).isVerified(true).build());
 
+        // ── Dataset Dummy Doctors (Kaggle Integration) ──────────────
+        User drJohn = userRepo.save(User.builder()
+                .name("Dr. John Anderson").email("j.anderson@soulh.demo").password(pass)
+                .role(Role.DOCTOR).illnessCondition("Neurology")
+                .experience(15).qualification("MD, DM Neurology").hospital("Apollo General")
+                .isPublicProfile(true).isVerified(true).build());
+
+        User drSarah = userRepo.save(User.builder()
+                .name("Dr. Sarah Jenkins").email("s.jenkins@soulh.demo").password(pass)
+                .role(Role.DOCTOR).illnessCondition("Rheumatology")
+                .experience(8).qualification("MBBS, MD").hospital("City Care Clinic")
+                .isPublicProfile(true).isVerified(true).build());
+
+        verificationRepo.save(DoctorVerification.builder().doctor(drJohn).registrationNumber("MED-1100").status(VerificationStatus.APPROVED).build());
+        verificationRepo.save(DoctorVerification.builder().doctor(drSarah).registrationNumber("MED-1101").status(VerificationStatus.APPROVED).build());
+
         // ── Doctor Verifications ─────────────────────────────────────
         verificationRepo.save(DoctorVerification.builder()
                 .doctor(drArjun)
@@ -93,6 +110,17 @@ public class DemoDataInitializer implements ApplicationRunner {
         verificationRepo.save(DoctorVerification.builder()
                 .doctor(drFatima)
                 .registrationNumber("MCI-FATIMA-200")
+                .status(VerificationStatus.PENDING).build());
+
+        // ── Patient Verifications ────────────────────────────────────
+        patientVerificationRepo.save(com.soulh.model.PatientVerification.builder()
+                .patient(priya)
+                .proofUrl("https://dummyimage.com/600x800/0d6b5e/ffffff.png&text=Medical+Report+-+Priya")
+                .status(VerificationStatus.PENDING).build());
+
+        patientVerificationRepo.save(com.soulh.model.PatientVerification.builder()
+                .patient(aisha)
+                .proofUrl("https://dummyimage.com/600x800/dc2626/ffffff.png&text=PCOS+Ultrasound+-+Aisha")
                 .status(VerificationStatus.PENDING).build());
 
         // ── Connections (Accepted) ───────────────────────────────────

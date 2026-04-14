@@ -106,7 +106,14 @@ export default function Profile() {
             <div className="flex-1">
               <div className="flex items-center gap-3 flex-wrap mb-1">
                 <h1 className="text-3xl font-black" style={{ color: '#1a3530' }}>{profile.name}</h1>
-                {profile.verified && <span className="badge badge-teal">✓ Verified Doctor</span>}
+                {profile.verified && (
+                  <span className="badge badge-teal relative group cursor-default">
+                    <span className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[10px] px-2 py-1 rounded w-40 text-center shadow-lg pointer-events-none z-50" style={{ lineHeight: '1.2' }}>
+                      Officially verified medical credentials by SoulH Admins
+                    </span>
+                    ✓ Verified Doctor
+                  </span>
+                )}
               </div>
               <p className="text-sm mb-2" style={{ color: '#8aada5' }}>{profile.email}</p>
               {/* Bio display */}
@@ -239,6 +246,55 @@ export default function Profile() {
             {copied ? '✅ Link Copied!' : '🔗 Copy Referral Link'}
           </button>
         </div>
+
+        {/* Request Verification (Only for Users) */}
+        {profile.role === 'USER' && !profile.verified && (
+          <div className="glass p-6" style={{ border: '1px solid rgba(245,158,11,0.2)', background: 'linear-gradient(135deg, rgba(255,255,255,0.8), rgba(245,158,11,0.05))' }}>
+            <div className="flex items-center gap-3 mb-3">
+              <span className="text-2xl">🏥</span>
+              <div>
+                <p className="font-bold" style={{ color: '#1a3530' }}>Get Verified Patient Badge</p>
+                <p className="text-xs" style={{ color: '#8aada5' }}>Upload your medical records for doctor review to get a verified badge.</p>
+              </div>
+            </div>
+            
+            <div className="space-y-3">
+              <input 
+                type="file" 
+                id="proof-upload" 
+                className="hidden" 
+                onChange={async (e) => {
+                  const file = e.target.files[0];
+                  if (!file) return;
+                  
+                  const formData = new FormData();
+                  formData.append('file', file);
+                  
+                  addToast('Uploading document...', 'info');
+                  try {
+                    const uploadRes = await api.post('/api/files/upload', formData, {
+                      headers: { 'Content-Type': 'multipart/form-data' }
+                    });
+                    
+                    const fileName = uploadRes.data;
+                    await api.post('/api/users/submit-proof', { proofUrl: fileName });
+                    addToast('Verification request submitted successfully!', 'success');
+                  } catch (err) {
+                    addToast(err.response?.data?.message || 'Upload failed.', 'error');
+                  }
+                }}
+              />
+              <label 
+                htmlFor="proof-upload" 
+                className="w-full py-3 text-sm font-bold rounded-xl flex items-center justify-center cursor-pointer transition hover:opacity-90" 
+                style={{ background: '#f59e0b', color: 'white' }}
+              >
+                📁 Choose File & Submit
+              </label>
+              <p className="text-[10px] text-center" style={{ color: '#8aada5' }}>PDF, JPG, or PNG max 5MB. Sensitive data will be handled securely.</p>
+            </div>
+          </div>
+        )}
 
         {/* Danger Zone */}
         <div className="glass p-7" style={{ border: '1px solid rgba(220,38,38,0.12)' }}>

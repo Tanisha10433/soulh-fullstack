@@ -30,6 +30,7 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserDetailsService userDetailsService;
     private final com.soulh.repository.DoctorVerificationRepository doctorVerificationRepository;
+    private final RefreshTokenService refreshTokenService;
 
     public AuthResponse register(RegisterRequest request) {
         if (userRepository.findByEmail(request.getEmail()).isPresent()) {
@@ -42,6 +43,9 @@ public class AuthService {
                 .password(passwordEncoder.encode(request.getPassword())) // BCrypt hash!
                 .role(request.getRole())
                 .illnessCondition(request.getIllnessCondition())
+                .experience(request.getExperience())
+                .qualification(request.getQualification())
+                .hospital(request.getHospital())
                 .isPublicProfile(true)
                 .build();
 
@@ -58,9 +62,11 @@ public class AuthService {
 
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
         String token = jwtUtil.generateToken(userDetails);
+        String refreshToken = refreshTokenService.createRefreshToken(user.getId()).getToken();
 
         return AuthResponse.builder()
                 .token(token)
+                .refreshToken(refreshToken)
                 .userId(user.getId())
                 .name(user.getName())
                 .email(user.getEmail())
@@ -79,9 +85,14 @@ public class AuthService {
 
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
         String token = jwtUtil.generateToken(userDetails);
+        
+        // Delete old token and create new one
+        refreshTokenService.deleteByUserId(user.getId());
+        String refreshToken = refreshTokenService.createRefreshToken(user.getId()).getToken();
 
         return AuthResponse.builder()
                 .token(token)
+                .refreshToken(refreshToken)
                 .userId(user.getId())
                 .name(user.getName())
                 .email(user.getEmail())
