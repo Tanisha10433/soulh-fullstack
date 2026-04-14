@@ -1,0 +1,440 @@
+import React, { useEffect, useState, useRef } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import api from '../api';
+
+export default function Dashboard() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const { addToast } = useToast();
+
+  const [profile, setProfile] = useState(null);
+  const [condition, setCondition] = useState('');
+  const [isPublic, setIsPublic] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [searched, setSearched] = useState(false);
+  const [filterVerified, setFilterVerified] = useState(false);
+  const [sendingReq, setSendingReq] = useState({});
+  const [sentReqs, setSentReqs] = useState({});
+
+  const [pendingRequests, setPendingRequests] = useState([]);
+  const [connections, setConnections] = useState([]);
+  const [activeTab, setActiveTab] = useState('search');
+  const [respondingReq, setRespondingReq] = useState({});
+
+  const loaded = useRef(false);
+
+  const loadData = async () => {
+    try {
+      const [profileRes, pendingRes, connRes] = await Promise.all([
+        api.get('/api/users/me'),
+        api.get('/api/connections/pending'),
+        api.get('/api/connections'),
+      ]);
+      setProfile(profileRes.data);
+      setCondition(profileRes.data.illnessCondition || '');
+      setIsPublic(profileRes.data.publicProfile);
+      setPendingRequests(pendingRes.data);
+      setConnections(connRes.data);
+    } catch (err) {
+      logout();
+      navigate('/login');
+    }
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    if (loaded.current) return;
+    loaded.current = true;
+    loadData();
+  }, [user]);
+
+  const handleSearch = async (e) => {
+    e.preventDefault();
+    if (!searchTerm.trim()) return;
+    const { data } = await api.get(`/api/users/search?condition=${searchTerm}`);
+    setSearchResults(data);
+    setSearched(true);
+  };
+
+  const sendRequest = async (peerId, peer) => {
+    setSendingReq(p => ({ ...p, [peerId]: true }));
+    try {
+      await api.post(`/api/connections/request/${peerId}`);
+      setSentReqs(p => ({ ...p, [peerId]: true }));
+      sessionStorage.setItem(`peer_${peerId}`, JSON.stringify(peer));
+      addToast(`Connection request sent to ${peer.name}!`, 'success');
+    } catch (err) {
+      addToast(err.response?.data?.message || 'Could not send request.', 'error');
+    } finally {
+      setSendingReq(p => ({ ...p, [peerId]: false }));
+    }
+  };
+
+  const respondToRequest = async (requestId, action) => {
+    setRespondingReq(p => ({ ...p, [requestId]: true }));
+    try {
+      await api.patch(`/api/connections/${requestId}`, { action });
+      await loadData();
+      addToast(action === 'ACCEPT' ? 'Connection accepted! 🎉' : 'Request rejected.', action === 'ACCEPT' ? 'success' : 'info');
+    } catch {
+      addToast('Action failed. Please try again.', 'error');
+    } finally {
+      setRespondingReq(p => ({ ...p, [requestId]: false }));
+    }
+  };
+
+  const saveProfile = async () => {
+    setSaving(true); setSaved(false);
+    const { data } = await api.patch('/api/users/me', { illnessCondition: condition, publicProfile: isPublic });
+    setProfile(data); setSaving(false); setSaved(true);
+    addToast('Profile updated!', 'success');
+    setTimeout(() => setSaved(false), 3000);
+  };
+
+  const getPeerFromConn = (conn) => {
+    if (!profile) return null;
+    return conn.sender?.email === profile.email ? conn.receiver : conn.sender;
+  };
+
+  if (!profile) return (
+    <div className="min-h-screen relative overflow-hidden">
+      <div className="relative z-10 max-w-5xl mx-auto px-6 py-10 space-y-6">
+        {/* Header Skeleton */}
+        <div className="glass p-7 animate-pulse">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl" style={{ background: 'rgba(13,107,94,0.1)' }} />
+            <div className="space-y-2 flex-1">
+              <div className="h-5 rounded-xl w-40" style={{ background: 'rgba(13,107,94,0.1)' }} />
+              <div className="h-3 rounded-xl w-24" style={{ background: 'rgba(13,107,94,0.07)' }} />
+            </div>
+          </div>
+        </div>
+        {/* Grid Skeleton */}
+        <div className="grid md:grid-cols-2 gap-6">
+          <div className="glass p-7 space-y-4 animate-pulse">
+            <div className="h-5 rounded-xl w-32" style={{ background: 'rgba(13,107,94,0.1)' }} />
+            <div className="h-12 rounded-xl" style={{ background: 'rgba(13,107,94,0.07)' }} />
+            <div className="h-16 rounded-xl" style={{ background: 'rgba(13,107,94,0.05)' }} />
+            <div className="h-12 rounded-xl" style={{ background: 'rgba(13,107,94,0.07)' }} />
+          </div>
+          <div className="glass p-7 space-y-4 animate-pulse">
+            <div className="h-9 rounded-xl" style={{ background: 'rgba(13,107,94,0.07)' }} />
+            {[1,2,3].map(i => (
+              <div key={i} className="flex items-center justify-between p-3 rounded-xl" style={{ background: 'rgba(13,107,94,0.04)' }}>
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl" style={{ background: 'rgba(13,107,94,0.1)' }} />
+                  <div className="space-y-1">
+                    <div className="h-3 w-24 rounded" style={{ background: 'rgba(13,107,94,0.1)' }} />
+                    <div className="h-2 w-16 rounded" style={{ background: 'rgba(13,107,94,0.07)' }} />
+                  </div>
+                </div>
+                <div className="h-7 w-16 rounded-xl" style={{ background: 'rgba(13,107,94,0.1)' }} />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const tabStyle = (key) => ({
+    background: activeTab === key ? 'rgba(13,107,94,0.12)' : 'transparent',
+    color: activeTab === key ? '#0d6b5e' : '#8aada5',
+    fontWeight: activeTab === key ? 700 : 600,
+    borderRadius: '10px',
+  });
+
+  return (
+    <div className="min-h-screen relative overflow-hidden">
+      <div className="orb w-[600px] h-[600px] top-0 right-[-200px]" style={{ background: 'rgba(13,107,94,0.1)' }} />
+      <div className="orb w-[400px] h-[400px] bottom-0 left-[-100px]" style={{ background: 'rgba(232,119,106,0.1)' }} />
+
+      <div className="relative z-10 max-w-5xl mx-auto px-6 py-10 space-y-6">
+
+        {/* Welcome Header */}
+        <div className="glass p-7 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-black text-white" style={{ background: 'linear-gradient(135deg, #0d6b5e, #0f8b7a)' }}>
+              {profile.name[0].toUpperCase()}
+            </div>
+            <div>
+              <h1 className="text-2xl font-black" style={{ color: '#1a3530' }}>Hey, {profile.name.split(' ')[0]} 👋</h1>
+              <p className="text-sm" style={{ color: '#8aada5' }}>Welcome to your SoulH dashboard</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className={`badge ${isPublic ? 'badge-green' : 'badge-indigo'}`}>
+              {isPublic ? '🌍 Public' : '🔒 Private'}
+            </span>
+            {profile.role === 'DOCTOR' && (
+              <Link to="/doctor" className="badge badge-teal cursor-pointer hover:opacity-80 transition">
+                👨‍⚕️ Doctor Panel
+              </Link>
+            )}
+            {pendingRequests.length > 0 && (
+              <button onClick={() => setActiveTab('pending')} className="badge badge-red cursor-pointer animate-pulse">
+                🔔 {pendingRequests.length} Request{pendingRequests.length > 1 ? 's' : ''}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-6">
+
+          {/* Health Profile Card */}
+          <div className="glass p-7 space-y-5">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl" style={{ background: 'rgba(13,107,94,0.1)' }}>🏥</div>
+              <h2 className="text-xl font-bold" style={{ color: '#1a3530' }}>My Health Profile</h2>
+            </div>
+            <div>
+              <label className="field-label">Health Condition / Illness</label>
+              <input
+                id="condition-input"
+                type="text"
+                value={condition}
+                onChange={e => setCondition(e.target.value)}
+                placeholder="e.g. Anxiety, Diabetes, PCOS, Lupus..."
+                className="input-field"
+              />
+              <p className="text-xs mt-2" style={{ color: '#8aada5' }}>Helps match you with peers who share similar experiences.</p>
+            </div>
+
+            {/* Privacy Toggle */}
+            <div className="flex items-center justify-between p-4 rounded-2xl" style={{ background: 'rgba(13,107,94,0.04)', border: '1px solid rgba(13,107,94,0.12)' }}>
+              <div>
+                <p className="font-semibold text-sm" style={{ color: '#1a3530' }}>Profile Visibility</p>
+                <p className="text-xs mt-0.5" style={{ color: '#8aada5' }}>{isPublic ? 'Visible to all members' : 'Only you can see this'}</p>
+              </div>
+              <button
+                id="privacy-toggle"
+                onClick={() => setIsPublic(!isPublic)}
+                style={{
+                  width: '52px', height: '28px',
+                  background: isPublic ? 'linear-gradient(135deg,#0d6b5e,#0f8b7a)' : 'rgba(203,213,225,0.6)',
+                  borderRadius: '99px', border: '1px solid rgba(13,107,94,0.2)',
+                  transition: 'all 0.3s', cursor: 'pointer', position: 'relative', flexShrink: 0,
+                }}
+              >
+                <span style={{
+                  position: 'absolute', top: '3px', left: isPublic ? '27px' : '3px',
+                  width: '20px', height: '20px', background: 'white', borderRadius: '50%',
+                  transition: 'left 0.3s', boxShadow: '0 2px 6px rgba(13,107,94,0.25)',
+                }} />
+              </button>
+            </div>
+            <button id="save-profile" onClick={saveProfile} disabled={saving} className="btn-primary w-full py-3.5">
+              {saving ? 'Saving...' : saved ? '✅ Saved!' : 'Save Profile'}
+            </button>
+          </div>
+
+          {/* Connections Panel */}
+          <div className="glass p-7 space-y-4">
+            {/* Tab Bar */}
+            <div className="flex gap-1 p-1 rounded-xl" style={{ background: 'rgba(13,107,94,0.06)' }}>
+              {[
+                { key: 'search', label: '🔍 Find Peers' },
+                { key: 'pending', label: `🔔 Requests${pendingRequests.length > 0 ? ` (${pendingRequests.length})` : ''}` },
+                { key: 'connections', label: `👥 Connected${connections.length > 0 ? ` (${connections.length})` : ''}` },
+              ].map(t => (
+                <button
+                  key={t.key}
+                  onClick={() => setActiveTab(t.key)}
+                  className="flex-1 py-2 px-2 text-xs transition-all duration-200"
+                  style={tabStyle(t.key)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {/* SEARCH TAB */}
+            {activeTab === 'search' && (
+              <div className="space-y-3">
+                {/* Welcome tips for new users */}
+                {connections.length === 0 && !searched && (
+                  <div className="p-4 rounded-2xl mb-2" style={{ background: 'rgba(13,107,94,0.06)', border: '1px solid rgba(13,107,94,0.15)' }}>
+                    <p className="font-bold text-sm mb-2" style={{ color: '#0d6b5e' }}>👋 Getting Started with SoulH</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { num: '1', label: 'Search your condition below' },
+                        { num: '2', label: 'Send a connection request' },
+                        { num: '3', label: 'Start a private chat' },
+                      ].map(s => (
+                        <div key={s.num} className="text-center p-2 rounded-xl" style={{ background: 'rgba(13,107,94,0.06)' }}>
+                          <div className="w-6 h-6 rounded-full mx-auto mb-1 flex items-center justify-center text-xs font-black text-white" style={{ background: '#0d6b5e' }}>{s.num}</div>
+                          <p className="text-xs" style={{ color: '#4a7060' }}>{s.label}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <form onSubmit={handleSearch} className="space-y-2">
+                  <div className="flex gap-2">
+                    <input id="search-input" type="text" value={searchTerm}
+                      onChange={e => setSearchTerm(e.target.value)}
+                      placeholder="e.g. Diabetes, Lupus, PCOS..."
+                      className="input-field flex-1" style={{ borderRadius: '12px' }} />
+                    <button id="search-btn" type="submit" className="btn-primary px-4" style={{ borderRadius: '12px', padding: '12px 16px' }}>Go</button>
+                  </div>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <div
+                      onClick={() => setFilterVerified(!filterVerified)}
+                      className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0 transition"
+                      style={{
+                        background: filterVerified ? '#0d6b5e' : 'white',
+                        border: `1.5px solid ${filterVerified ? '#0d6b5e' : 'rgba(13,107,94,0.3)'}`,
+                      }}
+                    >
+                      {filterVerified && <span className="text-white" style={{ fontSize: '10px', fontWeight: 900 }}>✓</span>}
+                    </div>
+                    <span className="text-xs font-semibold" style={{ color: '#4a7060' }}>Show verified doctors only</span>
+                  </label>
+                </form>
+                <div className="space-y-2 max-h-52 overflow-y-auto">
+                  {searched && searchResults.length === 0 ? (
+                    <div className="text-center py-6">
+                      <p className="text-3xl mb-2">😔</p>
+                      <p className="text-sm" style={{ color: '#8aada5' }}>No{filterVerified ? ' verified' : ''} users found with this condition.</p>
+                    </div>
+                  ) : searchResults
+                      .filter(u => u.id !== profile.id)
+                      .filter(u => !filterVerified || u.verified)
+                      .map(u => (
+                    <div key={u.id} className="flex items-center justify-between p-3 rounded-xl" style={{ background: 'rgba(13,107,94,0.04)', border: '1px solid rgba(13,107,94,0.1)' }}>
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-black text-white" style={{ background: 'linear-gradient(135deg, #0d6b5e, #0f8b7a)' }}>
+                          {u.name[0].toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="font-semibold text-sm" style={{ color: '#1a3530' }}>{u.name}</p>
+                          <p className="text-xs" style={{ color: '#0d6b5e' }}>{u.illnessCondition}</p>
+                        </div>
+                      </div>
+                      <button
+                        disabled={sendingReq[u.id] || sentReqs[u.id]}
+                        onClick={() => sendRequest(u.id, u)}
+                        className="text-xs font-bold px-3 py-1.5 rounded-xl transition"
+                        style={{
+                          background: sentReqs[u.id] ? 'rgba(5,150,105,0.1)' : 'rgba(13,107,94,0.1)',
+                          color: sentReqs[u.id] ? '#047857' : '#0d6b5e',
+                          border: sentReqs[u.id] ? '1px solid rgba(5,150,105,0.25)' : '1px solid rgba(13,107,94,0.25)',
+                        }}
+                      >
+                        {sendingReq[u.id] ? '...' : sentReqs[u.id] ? '✓ Sent' : '+ Connect'}
+                      </button>
+                    </div>
+                  ))}
+                  {!searched && (
+                    <div className="text-center py-8">
+                      <p className="text-4xl mb-2">🔍</p>
+                      <p className="text-sm" style={{ color: '#8aada5' }}>Search peers by condition name.</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* PENDING TAB */}
+            {activeTab === 'pending' && (
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {pendingRequests.length === 0 ? (
+                  <div className="text-center py-8"><p className="text-4xl mb-2">🎉</p><p className="text-sm" style={{ color: '#8aada5' }}>No pending requests.</p></div>
+                ) : pendingRequests.map(req => (
+                  <div key={req.id} className="flex items-center justify-between p-4 rounded-xl" style={{ background: 'rgba(232,119,106,0.05)', border: '1px solid rgba(232,119,106,0.15)' }}>
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-black text-white" style={{ background: 'linear-gradient(135deg, #e8776a, #d45f52)' }}>
+                        {req.sender?.name?.[0]?.toUpperCase() || '?'}
+                      </div>
+                      <div>
+                        <p className="font-semibold text-sm" style={{ color: '#1a3530' }}>{req.sender?.name}</p>
+                        <p className="text-xs" style={{ color: '#8aada5' }}>{req.sender?.illnessCondition || 'wants to connect'}</p>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={() => respondToRequest(req.id, 'ACCEPT')} disabled={respondingReq[req.id]}
+                        className="text-xs font-bold px-3 py-1.5 rounded-xl"
+                        style={{ background: 'rgba(5,150,105,0.1)', color: '#047857', border: '1px solid rgba(5,150,105,0.22)' }}>✓</button>
+                      <button onClick={() => respondToRequest(req.id, 'REJECT')} disabled={respondingReq[req.id]}
+                        className="text-xs font-bold px-3 py-1.5 rounded-xl"
+                        style={{ background: 'rgba(220,38,38,0.08)', color: '#dc2626', border: '1px solid rgba(220,38,38,0.2)' }}>✕</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* CONNECTIONS TAB */}
+            {activeTab === 'connections' && (
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {connections.length === 0 ? (
+                  <div className="text-center py-8"><p className="text-4xl mb-2">🤝</p><p className="text-sm" style={{ color: '#8aada5' }}>No connections yet. Find peers above!</p></div>
+                ) : connections.map(conn => {
+                  const peer = getPeerFromConn(conn);
+                  if (!peer) return null;
+                  return (
+                    <div key={conn.id} className="flex items-center justify-between p-4 rounded-xl" style={{ background: 'rgba(13,107,94,0.04)', border: '1px solid rgba(13,107,94,0.12)' }}>
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-black text-white" style={{ background: 'linear-gradient(135deg, #0f8b7a, #059669)' }}>
+                          {peer.name?.[0]?.toUpperCase() || '?'}
+                        </div>
+                        <div>
+                          <p className="font-semibold text-sm" style={{ color: '#1a3530' }}>{peer.name}</p>
+                          <p className="text-xs" style={{ color: '#0d6b5e' }}>{peer.illnessCondition || 'Connected'}</p>
+                        </div>
+                      </div>
+                      <Link
+                        to={`/chat/${peer.id}`}
+                        onClick={() => sessionStorage.setItem(`peer_${peer.id}`, JSON.stringify(peer))}
+                        className="text-xs font-bold px-3 py-1.5 rounded-xl"
+                        style={{ background: 'rgba(13,107,94,0.1)', color: '#0d6b5e', border: '1px solid rgba(13,107,94,0.2)' }}
+                      >
+                        💬 Chat
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Quick Action Tiles */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[
+            { emoji: '💬', label: 'Messages',     to: null,  soon: connections.length === 0 ? 'Connect first' : null },
+            { emoji: '👥', label: 'My Connections', onClick: () => setActiveTab('connections') },
+            { emoji: '👨‍⚕️', label: 'Doctor Panel', to: user?.role === 'DOCTOR' ? '/doctor' : null, soon: user?.role !== 'DOCTOR' ? 'Doctors only' : null },
+            { emoji: '🗄️', label: 'H2 Database',  to: 'http://localhost:8080/h2-console', external: true },
+          ].map(({ emoji, label, to, onClick, soon, external }) => (
+            external ? (
+              <a key={label} href={to} target="_blank" rel="noopener noreferrer" className="glass-hover p-5 flex flex-col items-center justify-center gap-2 text-center no-underline">
+                <span className="text-3xl">{emoji}</span>
+                <span className="text-sm font-semibold" style={{ color: '#4a7060' }}>{label}</span>
+                <span className="badge badge-teal" style={{ padding: '2px 8px', fontSize: '10px' }}>Open</span>
+              </a>
+            ) : to ? (
+              <Link key={label} to={to} className="glass-hover p-5 flex flex-col items-center justify-center gap-2 text-center">
+                <span className="text-3xl">{emoji}</span>
+                <span className="text-sm font-semibold" style={{ color: '#4a7060' }}>{label}</span>
+              </Link>
+            ) : (
+              <div key={label} onClick={onClick} className="glass-hover p-5 flex flex-col items-center justify-center gap-2 cursor-pointer text-center">
+                <span className="text-3xl">{emoji}</span>
+                <span className="text-sm font-semibold" style={{ color: '#4a7060' }}>{label}</span>
+                {soon && <span className="badge badge-indigo" style={{ padding: '2px 8px', fontSize: '10px' }}>{soon}</span>}
+              </div>
+            )
+          ))}
+        </div>
+
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,55 @@
+package com.soulh.service;
+
+import com.soulh.model.ConnectionRequest;
+import com.soulh.model.RequestStatus;
+import com.soulh.model.User;
+import com.soulh.repository.ConnectionRequestRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class ConnectionService {
+
+    private final ConnectionRequestRepository connectionRepo;
+
+    public ConnectionRequest sendRequest(User sender, User receiver) {
+        if (sender.getId().equals(receiver.getId()))
+            throw new RuntimeException("Cannot connect with yourself.");
+        if (connectionRepo.existsBySenderAndReceiver(sender, receiver))
+            throw new RuntimeException("Request already sent.");
+
+        return connectionRepo.save(ConnectionRequest.builder()
+                .sender(sender)
+                .receiver(receiver)
+                .status(RequestStatus.PENDING)
+                .build());
+    }
+
+    // Single JOIN FETCH query — no N+1
+    public List<ConnectionRequest> getPendingRequests(User receiver) {
+        return connectionRepo.findPendingForUser(receiver, RequestStatus.PENDING);
+    }
+
+    // Single JOIN FETCH query — no N+1
+    public List<ConnectionRequest> getAcceptedConnections(User user) {
+        return connectionRepo.findAcceptedForUser(user, RequestStatus.ACCEPTED);
+    }
+
+    public boolean areConnected(User user1, User user2) {
+        return connectionRepo.findAcceptedForUser(user1, RequestStatus.ACCEPTED).stream()
+                .anyMatch(r -> r.getSender().getId().equals(user2.getId()) ||
+                               r.getReceiver().getId().equals(user2.getId()));
+    }
+
+    public ConnectionRequest respond(Long requestId, User me, String action) {
+        ConnectionRequest req = connectionRepo.findById(requestId)
+                .orElseThrow(() -> new RuntimeException("Request not found"));
+        if (!req.getReceiver().getId().equals(me.getId()))
+            throw new RuntimeException("Not authorized to respond to this request");
+        req.setStatus("ACCEPT".equalsIgnoreCase(action) ? RequestStatus.ACCEPTED : RequestStatus.REJECTED);
+        return connectionRepo.save(req);
+    }
+}
