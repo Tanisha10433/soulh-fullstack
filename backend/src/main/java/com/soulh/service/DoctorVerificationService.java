@@ -43,7 +43,7 @@ public class DoctorVerificationService {
     }
 
     @Transactional
-    public DoctorVerification approve(Long id) {
+    public DoctorVerification approve(String id) {
         DoctorVerification v = getById(id);
         v.setStatus(VerificationStatus.APPROVED);
         verificationRepository.save(v);
@@ -62,7 +62,7 @@ public class DoctorVerificationService {
         return v;
     }
 
-    public DoctorVerification reject(Long id) {
+    public DoctorVerification reject(String id) {
         DoctorVerification v = getById(id);
         v.setStatus(VerificationStatus.REJECTED);
         DoctorVerification saved = verificationRepository.save(v);
@@ -76,7 +76,7 @@ public class DoctorVerificationService {
         return saved;
     }
 
-    private DoctorVerification getById(Long id) {
+    private DoctorVerification getById(String id) {
         return verificationRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Verification not found"));
     }

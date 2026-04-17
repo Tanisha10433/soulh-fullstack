@@ -26,8 +26,20 @@ export default function Dashboard() {
   const [connections, setConnections] = useState([]);
   const [doctors, setDoctors] = useState([]);
   const [discovery, setDiscovery] = useState([]);
-  const [activeTab, setActiveTab] = useState('search');
+  const [activeTab, setActiveTab] = useState('feed');
   const [respondingReq, setRespondingReq] = useState({});
+  const [posts, setPosts] = useState([]);
+  const [newPostContent, setNewPostContent] = useState('');
+  const [isAnonymousPost, setIsAnonymousPost] = useState(false);
+  const [posting, setPosting] = useState(false);
+
+  // ── Feed handlers ───────────────────────────────────────────────actions
+  const [editingPostId, setEditingPostId] = useState(null);
+  const [editContent, setEditContent] = useState('');
+  const [expandedComments, setExpandedComments] = useState({});
+  const [comments, setComments] = useState({});
+  const [commentInput, setCommentInput] = useState({});
+  const [likingPost, setLikingPost] = useState({});
 
   const loaded = useRef(false);
 
@@ -47,6 +59,13 @@ export default function Dashboard() {
       setConnections(connRes.data);
       setDoctors(doctorsRes.data);
       setDiscovery(discoveryRes.data);
+
+      try {
+        const postsRes = await api.get('/api/communities/1/posts');
+        setPosts(postsRes.data);
+      } catch (e) {
+        console.log("No community found or posts yet.");
+      }
     } catch (err) {
       logout();
       navigate('/login');
@@ -101,6 +120,74 @@ export default function Dashboard() {
     setProfile(data); setSaving(false); setSaved(true);
     addToast('Profile updated!', 'success');
     setTimeout(() => setSaved(false), 3000);
+  };
+
+  const createPost = async (e) => {
+    e.preventDefault();
+    if (!newPostContent.trim()) return;
+    setPosting(true);
+    try {
+      const res = await api.post('/api/communities/1/posts', {
+        content: newPostContent,
+        isAnonymous: String(isAnonymousPost),
+      });
+      setPosts(prev => [res.data, ...prev]);
+      setNewPostContent('');
+      setIsAnonymousPost(false);
+      addToast('Posted! 🌱', 'success');
+    } catch { addToast('Failed to post', 'error'); }
+    finally { setPosting(false); }
+  };
+
+  const likePost = async (postId) => {
+    if (likingPost[postId]) return;
+    setLikingPost(l => ({ ...l, [postId]: true }));
+    try {
+      const res = await api.post(`/api/communities/posts/${postId}/like`);
+      setPosts(prev => prev.map(p => p.id === postId ? res.data : p));
+    } catch { addToast('Could not like post', 'error'); }
+    finally { setLikingPost(l => ({ ...l, [postId]: false })); }
+  };
+
+  const saveEditPost = async (postId) => {
+    try {
+      const res = await api.patch(`/api/communities/posts/${postId}`, { content: editContent });
+      setPosts(prev => prev.map(p => p.id === postId ? res.data : p));
+      setEditingPostId(null);
+      addToast('Post updated', 'success');
+    } catch { addToast('Could not update post', 'error'); }
+  };
+
+  const deletePost = async (postId) => {
+    if (!window.confirm('Delete this post permanently?')) return;
+    try {
+      await api.delete(`/api/communities/posts/${postId}`);
+      setPosts(prev => prev.filter(p => p.id !== postId));
+      addToast('Post deleted', 'info');
+    } catch { addToast('Could not delete post', 'error'); }
+  };
+
+  const toggleComments = async (postId) => {
+    if (expandedComments[postId]) {
+      setExpandedComments(c => ({ ...c, [postId]: false }));
+      return;
+    }
+    try {
+      const res = await api.get(`/api/communities/posts/${postId}/comments`);
+      setComments(c => ({ ...c, [postId]: res.data }));
+      setExpandedComments(c => ({ ...c, [postId]: true }));
+    } catch { addToast('Could not load comments', 'error'); }
+  };
+
+  const addComment = async (e, postId) => {
+    e.preventDefault();
+    const content = commentInput[postId] || '';
+    if (!content.trim()) return;
+    try {
+      const res = await api.post(`/api/communities/posts/${postId}/comments`, { content });
+      setComments(c => ({ ...c, [postId]: [...(c[postId] || []), res.data] }));
+      setCommentInput(c => ({ ...c, [postId]: '' }));
+    } catch { addToast('Could not add comment', 'error'); }
   };
 
   const getPeerFromConn = (conn) => {
@@ -245,6 +332,7 @@ export default function Dashboard() {
             {/* Tab Bar */}
             <div className="flex gap-1 p-1 rounded-xl" style={{ background: 'rgba(13,107,94,0.06)' }}>
               {[
+                { key: 'feed', label: '🌐 Feed' },
                 { key: 'search', label: '🔍 Find' },
                 { key: 'discovery', label: '✨ Suggested' },
                 { key: 'doctors', label: '👨‍⚕️ Doctors' },
@@ -261,6 +349,176 @@ export default function Dashboard() {
                 </button>
               ))}
             </div>
+
+            {/* FEED TAB */}
+            {activeTab === 'feed' && (
+              <div className="space-y-4">
+                {/* Create post form */}
+                <form onSubmit={createPost} className="p-4 rounded-2xl space-y-3"
+                  style={{ background: 'rgba(13,107,94,0.06)', border: '1px solid rgba(13,107,94,0.12)' }}>
+                  <textarea
+                    value={newPostContent}
+                    onChange={e => setNewPostContent(e.target.value)}
+                    placeholder="Share your experience, ask a question, or just vent — this is your space."
+                    className="input-field w-full"
+                    style={{ borderRadius: '12px', minHeight: '72px', resize: 'none', fontSize: '13px' }}
+                  />
+                  <div className="flex items-center justify-between">
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <div onClick={() => setIsAnonymousPost(a => !a)}
+                        style={{
+                          width: '36px', height: '20px',
+                          background: isAnonymousPost ? '#0d6b5e' : 'rgba(203,213,225,0.7)',
+                          borderRadius: '99px', position: 'relative',
+                          transition: 'background 0.2s', cursor: 'pointer',
+                        }}>
+                        <span style={{
+                          position: 'absolute', top: '2px', left: isAnonymousPost ? '18px' : '2px',
+                          width: '16px', height: '16px', background: 'white', borderRadius: '50%',
+                          transition: 'left 0.2s', boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                        }} />
+                      </div>
+                      <span className="text-xs font-semibold" style={{ color: '#4a7060' }}>
+                        {isAnonymousPost ? '🎭 Anonymous' : '👤 Public'}
+                      </span>
+                    </label>
+                    <button type="submit" disabled={posting || !newPostContent.trim()}
+                      className="btn-primary px-5 py-2 text-xs" style={{ borderRadius: '10px', opacity: posting || !newPostContent.trim() ? 0.6 : 1 }}>
+                      {posting ? 'Posting...' : '✍️ Post'}
+                    </button>
+                  </div>
+                </form>
+
+                {/* Post list */}
+                <div className="space-y-3" style={{ maxHeight: '520px', overflowY: 'auto', paddingRight: '2px' }}>
+                  {posts.length === 0 ? (
+                    <div className="text-center py-8">
+                      <p className="text-4xl mb-2">🌱</p>
+                      <p className="text-sm" style={{ color: '#8aada5' }}>Be the first to share in the community!</p>
+                    </div>
+                  ) : posts.map(post => {
+                    const isOwn = post.author?.id === profile?.id;
+                    const isAnon = post.author?.name === 'Anonymous Warrior';
+                    const likedByMe = post.likeUserIds?.includes(profile?.id);
+                    const likeCount = post.likeUserIds?.length ?? 0;
+                    const commentCount = (comments[post.id] || []).length;
+                    const timeAgo = (() => {
+                      const d = new Date(post.createdAt);
+                      const mins = Math.floor((Date.now() - d) / 60000);
+                      if (mins < 1) return 'just now';
+                      if (mins < 60) return `${mins}m ago`;
+                      const hrs = Math.floor(mins / 60);
+                      if (hrs < 24) return `${hrs}h ago`;
+                      return `${Math.floor(hrs / 24)}d ago`;
+                    })();
+
+                    return (
+                      <div key={post.id} className="rounded-2xl overflow-hidden"
+                        style={{ background: 'rgba(255,255,255,0.85)', border: '1px solid rgba(13,107,94,0.1)', boxShadow: '0 2px 12px rgba(13,107,94,0.05)' }}>
+
+                        {/* Post header */}
+                        <div className="flex items-center gap-3 px-4 pt-3 pb-2">
+                          <div className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-black text-white flex-shrink-0"
+                            style={{ background: isAnon ? '#64748b' : 'linear-gradient(135deg,#0d6b5e,#0f8b7a)' }}>
+                            {post.author?.name?.[0]?.toUpperCase() || '?'}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="font-bold text-sm truncate" style={{ color: '#1a3530' }}>
+                                {post.author?.name || 'Unknown'}
+                                {post.author?.verified && <span className="ml-1 text-teal-600 text-xs">✓</span>}
+                              </p>
+                              {isAnon && (
+                                <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full"
+                                  style={{ background: 'rgba(100,116,139,0.12)', color: '#64748b' }}>ANON</span>
+                              )}
+                            </div>
+                            <p className="text-[10px]" style={{ color: '#8aada5' }}>{timeAgo}</p>
+                          </div>
+                          {/* Own post actions */}
+                          {isOwn && !isAnon && editingPostId !== post.id && (
+                            <div className="flex gap-1 flex-shrink-0">
+                              <button onClick={() => { setEditingPostId(post.id); setEditContent(post.content); }}
+                                className="p-1.5 rounded-lg text-[11px] transition hover:bg-teal-50" style={{ color: '#8aada5' }}
+                                title="Edit">✏️</button>
+                              <button onClick={() => deletePost(post.id)}
+                                className="p-1.5 rounded-lg text-[11px] transition hover:bg-red-50" style={{ color: '#8aada5' }}
+                                title="Delete">🗑</button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Post content / edit */}
+                        <div className="px-4 pb-2">
+                          {editingPostId === post.id ? (
+                            <div className="space-y-2">
+                              <textarea value={editContent} onChange={e => setEditContent(e.target.value)}
+                                className="input-field w-full text-xs" style={{ minHeight: '60px', resize: 'none', borderRadius: '10px' }} />
+                              <div className="flex gap-2">
+                                <button onClick={() => saveEditPost(post.id)} className="btn-primary px-3 py-1.5 text-xs">Save</button>
+                                <button onClick={() => setEditingPostId(null)}
+                                  className="px-3 py-1.5 text-xs rounded-lg font-semibold"
+                                  style={{ background: 'rgba(13,107,94,0.08)', color: '#4a7060' }}>Cancel</button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-sm leading-relaxed" style={{ color: '#1a3530' }}>{post.content}</p>
+                          )}
+                        </div>
+
+                        {/* Like + Comments bar */}
+                        <div className="flex items-center gap-1 px-4 py-2 border-t" style={{ borderColor: 'rgba(13,107,94,0.07)' }}>
+                          <button onClick={() => likePost(post.id)} disabled={likingPost[post.id]}
+                            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition"
+                            style={{
+                              background: likedByMe ? 'rgba(232,119,106,0.1)' : 'transparent',
+                              color: likedByMe ? '#e8776a' : '#8aada5',
+                            }}>
+                            {likedByMe ? '❤️' : '🤍'} {likeCount}
+                          </button>
+                          <button onClick={() => toggleComments(post.id)}
+                            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition"
+                            style={{ color: expandedComments[post.id] ? '#0d6b5e' : '#8aada5' }}>
+                            💬 {expandedComments[post.id] ? 'Hide' : (commentCount > 0 ? commentCount : 'Comment')}
+                          </button>
+                        </div>
+
+                        {/* Comments section */}
+                        {expandedComments[post.id] && (
+                          <div className="px-4 pb-3 space-y-2" style={{ borderTop: '1px solid rgba(13,107,94,0.07)' }}>
+                            <div className="space-y-2 pt-2">
+                              {(comments[post.id] || []).length === 0 && (
+                                <p className="text-[11px] text-center py-2" style={{ color: '#8aada5' }}>No comments yet. Be the first!</p>
+                              )}
+                              {(comments[post.id] || []).map((c, i) => (
+                                <div key={i} className="flex gap-2">
+                                  <div className="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-black text-white flex-shrink-0"
+                                    style={{ background: 'linear-gradient(135deg,#0d6b5e,#0f8b7a)' }}>
+                                    {(c.author?.name || '?')[0]}
+                                  </div>
+                                  <div className="rounded-xl px-3 py-1.5 text-xs leading-relaxed flex-1"
+                                    style={{ background: 'rgba(13,107,94,0.06)', color: '#1a3530' }}>
+                                    <strong>{c.author?.name || 'User'}: </strong>{c.content}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                            <form onSubmit={e => addComment(e, post.id)} className="flex gap-2 pt-1">
+                              <input value={commentInput[post.id] || ''}
+                                onChange={e => setCommentInput(c => ({ ...c, [post.id]: e.target.value }))}
+                                placeholder="Write a comment..."
+                                className="input-field flex-1 text-xs py-2" style={{ borderRadius: '10px' }} />
+                              <button type="submit" className="btn-primary px-3 py-2 text-xs" style={{ borderRadius: '10px' }}>Send</button>
+                            </form>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
 
             {/* DISCOVERY TAB */}
             {activeTab === 'discovery' && (

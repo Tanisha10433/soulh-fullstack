@@ -28,6 +28,8 @@ public class DemoDataInitializer implements ApplicationRunner {
     private final MessageRepository messageRepo;
     private final DoctorVerificationRepository verificationRepo;
     private final com.soulh.repository.PatientVerificationRepository patientVerificationRepo;
+    private final com.soulh.repository.CommunityRepository communityRepo;
+    private final com.soulh.repository.PostRepository postRepo;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -152,11 +154,13 @@ public class DemoDataInitializer implements ApplicationRunner {
         );
 
         for (Object[] m : msgs) {
-            messageRepo.save(Message.builder()
-                    .sender((User) m[0])
-                    .receiver((User) m[1])
+            Message message = Message.builder()
+                    .senderId(((User) m[0]).getId())
+                    .receiverId(((User) m[1]).getId())
                     .content((String) m[2])
-                    .build());
+                    .build();
+            message.onSend();
+            messageRepo.save(message);
         }
 
         // ── Chat Messages between Rahul & Vikram ────────────────────
@@ -170,14 +174,49 @@ public class DemoDataInitializer implements ApplicationRunner {
         );
 
         for (Object[] m : msgs2) {
-            messageRepo.save(Message.builder()
-                    .sender((User) m[0])
-                    .receiver((User) m[1])
+            Message message = Message.builder()
+                    .senderId(((User) m[0]).getId())
+                    .receiverId(((User) m[1]).getId())
                     .content((String) m[2])
-                    .build());
+                    .build();
+            message.onSend();
+            messageRepo.save(message);
         }
 
         log.info("✅ Demo data seeded successfully!");
+
+        // ── Default Community (required for Feed tab) ─────────────────
+        Community general = communityRepo.save(Community.builder()
+                .name("SoulH General")
+                .description("A safe space for everyone living with a chronic illness.")
+                .illnessCondition("General")
+                .build());
+        // join all users automatically
+        if (general.getMembers() == null) {
+            general.setMembers(new java.util.HashSet<>());
+        }
+        general.getMembers().add(priya); general.getMembers().add(aisha);
+        general.getMembers().add(rahul); general.getMembers().add(vikram);
+        general.getMembers().add(neha);
+        communityRepo.save(general);
+
+        // ── Seed demo posts ───────────────────────────────────────────
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        postRepo.save(Post.builder()
+                .communityId(general.getId())
+                .authorId(priya.getId()).isAnonymous(false)
+                .content("Just had my first anxiety-free week in months. Small wins matter! 💪")
+                .createdAt(now.minusDays(2)).build());
+        postRepo.save(Post.builder()
+                .communityId(general.getId())
+                .authorId(aisha.getId()).isAnonymous(true)
+                .content("Does anyone else find that stress makes their PCOS symptoms 10x worse? Feeling overwhelmed.")
+                .createdAt(now.minusDays(1)).build());
+        postRepo.save(Post.builder()
+                .communityId(general.getId())
+                .authorId(rahul.getId()).isAnonymous(false)
+                .content("Low carb meal prep Sunday 🥗 Keeping my blood sugar steady all week. Happy to share recipes!")
+                .createdAt(now.minusHours(5)).build());
         log.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
         log.info("Demo Accounts (password for all: Demo@1234)");
         log.info("  👤 priya@soulh.demo   — User, Anxiety");

@@ -1,14 +1,14 @@
 package com.soulh.repository;
 
 import com.soulh.model.User;
-import org.springframework.data.jpa.repository.JpaRepository;
+
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface UserRepository extends JpaRepository<User, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<User> {
+public interface UserRepository extends org.springframework.data.mongodb.repository.MongoRepository<User, String> {
     Optional<User> findByEmail(String email);
 
     // Used by search feature — finds public profiles matching a condition keyword
@@ -19,5 +19,5 @@ public interface UserRepository extends JpaRepository<User, Long>, org.springfra
     List<User> findByRoleAndIsVerifiedTrue(com.soulh.model.Role role);
 
     // Discover peers with same condition
-    List<User> findByRoleAndIllnessConditionAndIdNotAndIsPublicProfileTrue(com.soulh.model.Role role, String condition, Long exludeId);
+    List<User> findByRoleAndIllnessConditionAndIdNotAndIsPublicProfileTrue(com.soulh.model.Role role, String condition, String exludeId);
 }

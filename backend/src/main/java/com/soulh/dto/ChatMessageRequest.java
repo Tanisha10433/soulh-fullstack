@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ChatMessageRequest {
-    private Long receiverId;
+    private String receiverId;
     private String content;
+    private String voiceUrl; // optional — set when sending a voice memo
 }

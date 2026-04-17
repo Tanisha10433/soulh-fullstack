@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../api';
+import { initE2EKeys } from '../crypto/e2e';
 
 const AuthContext = createContext(null);
 
@@ -39,6 +40,23 @@ export function AuthProvider({ children }) {
     localStorage.setItem('soulh_refresh_token', data.refreshToken);
     localStorage.setItem('soulh_user', JSON.stringify(data));
     setUser(data);
+    // Initialize E2E keys (generates if new, uploads public key)
+    if (data.id) {
+      const pubKey = await initE2EKeys(data.id);
+      api.post('/api/users/me/public-key', { publicKey: pubKey }).catch(() => {});
+    }
+    return data;
+  };
+
+  const loginWithGoogle = async (idToken) => {
+    const { data } = await api.post('/api/auth/oauth2/google', { idToken });
+    localStorage.setItem('soulh_token', data.token);
+    localStorage.setItem('soulh_user', JSON.stringify(data));
+    setUser(data);
+    if (data.id) {
+      const pubKey = await initE2EKeys(data.id);
+      api.post('/api/users/me/public-key', { publicKey: pubKey }).catch(() => {});
+    }
     return data;
   };
 
@@ -59,7 +77,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, loading }}>
+    <AuthContext.Provider value={{ user, login, loginWithGoogle, register, logout, loading }}>
       {children}
     </AuthContext.Provider>
   );

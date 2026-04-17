@@ -23,7 +23,7 @@ public class ReportController {
 
     @PostMapping("/submit/{reportedUserId}")
     public ResponseEntity<?> submitReport(
-            @PathVariable Long reportedUserId,
+            @PathVariable String reportedUserId,
             @AuthenticationPrincipal UserDetails ud,
             @RequestBody Map<String, String> body) {
         User reporter = userService.getByEmail(ud.getUsername());

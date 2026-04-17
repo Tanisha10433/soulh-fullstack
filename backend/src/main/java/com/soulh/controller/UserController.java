@@ -8,6 +8,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -25,7 +26,7 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<User> getUserById(@PathVariable Long id) {
+    public ResponseEntity<User> getUserById(@PathVariable String id) {
         return ResponseEntity.ok(userService.getById(id));
     }
 
@@ -76,5 +77,34 @@ public class UserController {
     public ResponseEntity<?> discoverPeers(@AuthenticationPrincipal UserDetails ud) {
         User me = userService.getByEmail(ud.getUsername());
         return ResponseEntity.ok(userService.discoverPeers(me));
+    }
+
+    // ── Privacy Settings ────────────────────────────────────────────────
+    @PatchMapping("/me/privacy")
+    public ResponseEntity<?> updatePrivacy(
+            @AuthenticationPrincipal UserDetails ud,
+            @RequestBody Map<String, Boolean> settings) {
+        return ResponseEntity.ok(userService.updatePrivacy(ud.getUsername(), settings));
+    }
+
+    // ── GDPR Account Deletion ────────────────────────────────────────────
+    @DeleteMapping("/me")
+    public ResponseEntity<?> deleteMyAccount(@AuthenticationPrincipal UserDetails ud) {
+        userService.deleteAccount(ud.getUsername());
+        return ResponseEntity.ok(Collections.singletonMap("message", "Account permanently deleted"));
+    }
+
+    // ── E2E Encryption Key Management ────────────────────────────────────
+    @PostMapping("/me/public-key")
+    public ResponseEntity<?> registerPublicKey(
+            @AuthenticationPrincipal UserDetails ud,
+            @RequestBody Map<String, String> body) {
+        userService.savePublicKey(ud.getUsername(), body.get("publicKey"));
+        return ResponseEntity.ok(Collections.singletonMap("message", "Public key registered"));
+    }
+
+    @GetMapping("/{id}/public-key")
+    public ResponseEntity<String> getPublicKey(@PathVariable String id) {
+        return ResponseEntity.ok(userService.getPublicKey(id));
     }
 }

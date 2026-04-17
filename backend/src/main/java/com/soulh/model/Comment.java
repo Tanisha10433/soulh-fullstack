@@ -1,6 +1,6 @@
 package com.soulh.model;
 
-import jakarta.persistence.*;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -8,33 +8,32 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "comments")
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@org.springframework.data.mongodb.core.mapping.Document
 public class Comment {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @org.springframework.data.annotation.Id
+    
+    private String id;
 
-    @ManyToOne
-    @JoinColumn(name = "post_id", nullable = false)
-    private Post post;
+    
+    private String postId;
 
-    @ManyToOne
-    @JoinColumn(name = "author_id", nullable = false)
+    
+    
     private User author;
 
-    @Column(nullable = false, length = 1000)
+    
     private String content;
 
-    @Column(name = "created_at", updatable = false)
+    
     private LocalDateTime createdAt;
 
-    @PrePersist
+    
     protected void onCreate() {
         createdAt = LocalDateTime.now();
     }

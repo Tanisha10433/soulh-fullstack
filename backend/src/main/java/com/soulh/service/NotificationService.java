@@ -35,7 +35,7 @@ public class NotificationService {
         return notificationRepository.findByUserOrderByCreatedAtDesc(user);
     }
 
-    public void markAsRead(Long notificationId) {
+    public void markAsRead(String notificationId) {
         notificationRepository.findById(notificationId).ifPresent(n -> {
             n.setRead(true);
             notificationRepository.save(n);

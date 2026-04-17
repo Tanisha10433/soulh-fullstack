@@ -2,67 +2,71 @@ import React, { createContext, useContext, useEffect, useState, useRef } from 'r
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { useAuth } from './AuthContext';
-
 import { useToast } from './ToastContext';
 
 const WebSocketContext = createContext(null);
-
 export const useWebSocket = () => useContext(WebSocketContext);
 
 export const WebSocketProvider = ({ children }) => {
   const { user } = useAuth();
-  const { showToast } = useToast();
-  const [stompClient, setStompClient] = useState(null);
-  const [isConnected, setIsConnected] = useState(false);
+  const { addToast } = useToast();          // ← was wrongly called showToast
+  const clientRef = useRef(null);
+  const [stompClient, setStompClient]   = useState(null);
+  const [isConnected, setIsConnected]   = useState(false);
   const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadCount, setUnreadCount]   = useState(0);
 
   useEffect(() => {
-    if (user && !stompClient) {
-      const socket = new SockJS('http://localhost:8080/ws');
-      const client = new Client({
-        webSocketFactory: () => socket,
-        reconnectDelay: 5000,
-      });
+    if (!user) return;                      // not logged in — do nothing
+    if (clientRef.current) return;          // already initialised
 
-      client.onConnect = (frame) => {
+    const token = localStorage.getItem('soulh_token');
+
+    const client = new Client({
+      // SockJS factory — recreated on each reconnect attempt
+      webSocketFactory: () => new SockJS('http://localhost:8080/ws'),
+      reconnectDelay: 5000,
+
+      // Pass JWT in STOMP CONNECT frame so Spring Security accepts it
+      connectHeaders: token ? { Authorization: `Bearer ${token}` } : {},
+
+      onConnect: () => {
         setIsConnected(true);
-        
-        // Global Notification Subscription
-        client.subscribe('/user/queue/notifications', (msg) => {
-          const notification = JSON.parse(msg.body);
-          setNotifications(prev => [notification, ...prev]);
-          setUnreadCount(c => c + 1);
-          
-          showToast(notification.message, notification.type === 'CONNECTION_REQUEST' ? 'info' : 'success');
+
+        // Global notification subscription
+        client.subscribe('/user/queue/notifications', msg => {
+          try {
+            const notif = JSON.parse(msg.body);
+            setNotifications(prev => [notif, ...prev]);
+            setUnreadCount(c => c + 1);
+            addToast(notif.message, notif.type === 'CONNECTION_REQUEST' ? 'info' : 'success');
+          } catch { /* ignore malformed */ }
         });
-      };
+      },
 
-      client.onStompError = (frame) => {
-        console.error('Broker reported error: ' + frame.headers['message']);
-      };
+      onDisconnect: () => setIsConnected(false),
 
-      client.activate();
-      setStompClient(client);
+      onStompError: frame => {
+        console.error('[STOMP] Broker error:', frame.headers['message']);
+      },
 
-      return () => {
-        if (client.active) {
-          client.deactivate();
-        }
-      };
-    }
-  }, [user]);
+      onWebSocketError: err => {
+        console.error('[STOMP] WebSocket error:', err);
+      },
+    });
 
-  const value = {
-    stompClient,
-    isConnected,
-    notifications,
-    unreadCount,
-    setUnreadCount,
-  };
+    client.activate();
+    clientRef.current = client;
+    setStompClient(client);
+
+    return () => {
+      if (client.active) client.deactivate();
+      clientRef.current = null;
+    };
+  }, [user]);   // re-run only when user changes (login/logout)
 
   return (
-    <WebSocketContext.Provider value={value}>
+    <WebSocketContext.Provider value={{ stompClient, isConnected, notifications, unreadCount, setUnreadCount }}>
       {children}
     </WebSocketContext.Provider>
   );

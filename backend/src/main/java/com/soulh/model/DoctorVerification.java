@@ -1,42 +1,56 @@
 package com.soulh.model;
 
-import jakarta.persistence.*;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "doctor_verifications")
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@org.springframework.data.mongodb.core.mapping.Document
 public class DoctorVerification {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @org.springframework.data.annotation.Id
+    
+    private String id;
 
-    @OneToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "doctor_id", nullable = false, unique = true)
+    
+    
     private User doctor;
 
-    @Column(nullable = false)
+    
     private String registrationNumber;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    private String councilName;      // e.g. Medical Council of India
+    private String certificateUrl;   // uploaded credential doc path
+    private String governmentIdUrl;  // uploaded government ID path
+    private String adminNotes;
+    private LocalDate expiresAt;     // annual re-verification date
+
+    
+    
     @Builder.Default
     private VerificationStatus status = VerificationStatus.PENDING;
 
-    @Column(name = "submitted_at", updatable = false)
+    
     private LocalDateTime submittedAt;
 
-    @PrePersist
+    private LocalDateTime updatedAt;
+
+    
     protected void onSubmit() {
         submittedAt = LocalDateTime.now();
+    }
+
+    
+    protected void onUpdate() {
+        updatedAt = LocalDateTime.now();
     }
 }

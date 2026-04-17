@@ -1,23 +1,13 @@
 spring:
   application:
     name: soulh-backend
-  datasource:
-    url: jdbc:h2:file:./data/soulhdb;AUTO_SERVER=TRUE
-    username: sa
-    password: password
-    driverClassName: org.h2.Driver
-  jpa:
-    database-platform: org.hibernate.dialect.H2Dialect
-    hibernate:
-      ddl-auto: update
-    show-sql: false          # Disabled — was printing every SQL to console (I/O overhead)
-    open-in-view: false      # Disabled — prevents lazy sessions leaking into web layer
-    properties:
-      hibernate:
-        jdbc:
-          batch_size: 20     # Batch inserts/updates
-        order_inserts: true
-        order_updates: true
+  data:
+    mongodb:
+      host: localhost
+      port: 27017
+      database: soulh_db
+      # To use MongoDB Atlas in production, replace host/port with:
+      # uri: mongodb+srv://<user>:<pass>@cluster.mongodb.net/soulh_db
   h2:
     console:
       enabled: true

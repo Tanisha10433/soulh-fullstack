@@ -1,44 +1,48 @@
 package com.soulh.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 
-@Entity
-@Table(name = "messages")
+@Document(collection = "messages")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class Message {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @org.springframework.data.annotation.Id
+    private String id;
 
-    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "sender_id", nullable = false)
-    private User sender;
+    private String senderId;
+    private String receiverId;
 
-    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "receiver_id", nullable = false)
-    private User receiver;
-
-    @Column(nullable = false, length = 1000)
     private String content;
+    private String voiceUrl;
 
-    @Column(name = "sent_at", updatable = false)
+    // E2E encryption (optional — populated when client-side encryption is active)
+    private String ciphertext;
+    private String nonce;
+
+    // Anonymous mode
+    @Builder.Default
+    private boolean isAnonymous = false;
+
+    // Message reactions — emoji → Set of userIds who reacted
+    @Builder.Default
+    private Map<String, java.util.Set<String>> reactions = new HashMap<>();
+
     private LocalDateTime sentAt;
+    private LocalDateTime readAt;   // null = unread
 
-    @PrePersist
-    protected void onSend() {
-        sentAt = LocalDateTime.now();
+    public void onSend() {
+        if (sentAt == null) sentAt = LocalDateTime.now();
     }
 }

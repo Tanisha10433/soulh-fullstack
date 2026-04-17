@@ -24,7 +24,7 @@ public class ConnectionController {
     @PostMapping("/request/{targetUserId}")
     public ResponseEntity<?> sendRequest(
             @AuthenticationPrincipal UserDetails ud,
-            @PathVariable Long targetUserId) {
+            @PathVariable String targetUserId) {
         var sender = userService.getByEmail(ud.getUsername());
         var receiver = userService.getById(targetUserId);
         return ResponseEntity.ok(connectionService.sendRequest(sender, receiver));
@@ -43,7 +43,7 @@ public class ConnectionController {
     @PatchMapping("/{requestId}")
     public ResponseEntity<?> respond(
             @AuthenticationPrincipal UserDetails ud,
-            @PathVariable Long requestId,
+            @PathVariable String requestId,
             @RequestBody Map<String, String> body) {
         var me = userService.getByEmail(ud.getUsername());
         return ResponseEntity.ok(connectionService.respond(requestId, me, body.get("action")));

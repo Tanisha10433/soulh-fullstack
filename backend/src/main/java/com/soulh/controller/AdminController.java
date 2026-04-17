@@ -33,7 +33,7 @@ public class AdminController {
 
     @PreAuthorize("hasAuthority('ADMIN')")
     @PatchMapping("/reports/{id}/resolve")
-    public ResponseEntity<?> resolveReport(@PathVariable Long id) {
+    public ResponseEntity<?> resolveReport(@PathVariable String id) {
         var report = reportRepository.findById(id).orElseThrow();
         report.setResolved(true);
         reportRepository.save(report);
@@ -49,7 +49,7 @@ public class AdminController {
     @PreAuthorize("hasAuthority('ADMIN')")
     @PatchMapping("/verify/{id}")
     public ResponseEntity<?> updateVerification(
-            @PathVariable Long id,
+            @PathVariable String id,
             @RequestBody Map<String, String> body) {
         boolean approve = "APPROVE".equalsIgnoreCase(body.get("action"));
         var result = approve ? verificationService.approve(id) : verificationService.reject(id);

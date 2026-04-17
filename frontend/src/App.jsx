@@ -10,6 +10,8 @@ import Chat from './pages/Chat';
 import DoctorDashboard from './pages/DoctorDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import Profile from './pages/Profile';
+import PrivacyCenter from './pages/PrivacyCenter';
+import DoctorOnboarding from './pages/DoctorOnboarding';
 import Footer from './components/Footer';
 import api from './api';
 
@@ -38,6 +40,7 @@ function Navbar() {
   const navLinks = user ? [
     { to: '/dashboard', label: 'Dashboard', badge: pendingCount > 0 ? pendingCount : null },
     { to: '/profile',   label: 'Profile' },
+    { to: '/privacy',   label: '🔒 Privacy' },
     ...(user.role === 'DOCTOR' ? [{ to: '/doctor', label: '👨‍⚕️ Doctor Portal', highlight: true }] : []),
     ...(user.role === 'ADMIN' ? [{ to: '/admin', label: '👑 Admin Panel', highlight: true }] : []),
   ] : [
@@ -256,8 +259,10 @@ function AppRoutes() {
           <Route path="/signup"    element={!user ? <Signup />   : <Navigate to="/dashboard" />} />
           <Route path="/dashboard" element={user  ? <Dashboard /> : <Navigate to="/login" />} />
           <Route path="/profile"   element={user  ? <Profile />   : <Navigate to="/login" />} />
+          <Route path="/privacy"   element={user  ? <PrivacyCenter /> : <Navigate to="/login" />} />
           <Route path="/chat/:userId" element={user ? <Chat />    : <Navigate to="/login" />} />
           <Route path="/doctor"    element={user?.role === 'DOCTOR' ? <DoctorDashboard /> : <Navigate to="/dashboard" />} />
+          <Route path="/doctor/onboarding" element={user?.role === 'DOCTOR' ? <DoctorOnboarding /> : <Navigate to="/dashboard" />} />
           <Route path="/admin"     element={user?.role === 'ADMIN' ? <AdminDashboard /> : <Navigate to="/dashboard" />} />
           <Route path="*"          element={<NotFound />} />
         </Routes>

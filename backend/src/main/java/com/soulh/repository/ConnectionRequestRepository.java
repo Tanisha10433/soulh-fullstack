@@ -3,8 +3,8 @@ package com.soulh.repository;
 import com.soulh.model.ConnectionRequest;
 import com.soulh.model.RequestStatus;
 import com.soulh.model.User;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
+
+
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
@@ -12,21 +12,20 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface ConnectionRequestRepository extends JpaRepository<ConnectionRequest, Long> {
+public interface ConnectionRequestRepository extends org.springframework.data.mongodb.repository.MongoRepository<ConnectionRequest, String> {
 
     // JOIN FETCH sender+receiver in ONE query — prevents N+1 selects
-    @Query("SELECT r FROM ConnectionRequest r JOIN FETCH r.sender JOIN FETCH r.receiver " +
-           "WHERE r.receiver = :user AND r.status = :status")
-    List<ConnectionRequest> findPendingForUser(@Param("user") User user, @Param("status") RequestStatus status);
+    
+    @org.springframework.data.mongodb.repository.Query("{ '$or': [ { 'sender._id': ?0 }, { 'receiver._id': ?0 } ], 'status': ?1 }")
+    List<ConnectionRequest> findPendingForUser(String userId, RequestStatus status);
 
-    @Query("SELECT r FROM ConnectionRequest r JOIN FETCH r.sender JOIN FETCH r.receiver " +
-           "WHERE (r.sender = :user OR r.receiver = :user) AND r.status = :status")
-    List<ConnectionRequest> findAcceptedForUser(@Param("user") User user, @Param("status") RequestStatus status);
+    @org.springframework.data.mongodb.repository.Query("{ '$or': [ { 'sender._id': ?0 }, { 'receiver._id': ?0 } ], 'status': ?1 }")
+    List<ConnectionRequest> findAcceptedForUser(String userId, RequestStatus status);
 
-    @Query("SELECT r FROM ConnectionRequest r JOIN FETCH r.sender JOIN FETCH r.receiver " +
-           "WHERE r.sender = :user OR r.receiver = :user")
-    List<ConnectionRequest> findAllForUser(@Param("user") User user);
+    @org.springframework.data.mongodb.repository.Query("{ '$or': [ { 'sender._id': ?0 }, { 'receiver._id': ?0 } ] }")
+    List<ConnectionRequest> findAllForUser(String userId);
 
     Optional<ConnectionRequest> findBySenderAndReceiver(User sender, User receiver);
     boolean existsBySenderAndReceiver(User sender, User receiver);
+    void deleteBySenderOrReceiver(User sender, User receiver);
 }

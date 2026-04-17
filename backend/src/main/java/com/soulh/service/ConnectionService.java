@@ -39,21 +39,21 @@ public class ConnectionService {
 
     // Single JOIN FETCH query — no N+1
     public List<ConnectionRequest> getPendingRequests(User receiver) {
-        return connectionRepo.findPendingForUser(receiver, RequestStatus.PENDING);
+        return connectionRepo.findPendingForUser(receiver.getId(), RequestStatus.PENDING);
     }
 
     // Single JOIN FETCH query — no N+1
     public List<ConnectionRequest> getAcceptedConnections(User user) {
-        return connectionRepo.findAcceptedForUser(user, RequestStatus.ACCEPTED);
+        return connectionRepo.findAcceptedForUser(user.getId(), RequestStatus.ACCEPTED);
     }
 
     public boolean areConnected(User user1, User user2) {
-        return connectionRepo.findAcceptedForUser(user1, RequestStatus.ACCEPTED).stream()
+        return connectionRepo.findAcceptedForUser(user1.getId(), RequestStatus.ACCEPTED).stream()
                 .anyMatch(r -> r.getSender().getId().equals(user2.getId()) ||
                                r.getReceiver().getId().equals(user2.getId()));
     }
 
-    public ConnectionRequest respond(Long requestId, User me, String action) {
+    public ConnectionRequest respond(String requestId, User me, String action) {
         ConnectionRequest req = connectionRepo.findById(requestId)
                 .orElseThrow(() -> new RuntimeException("Request not found"));
         if (!req.getReceiver().getId().equals(me.getId()))

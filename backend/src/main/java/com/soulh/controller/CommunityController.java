@@ -10,6 +10,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.Collections;
 
 @RestController
 @RequestMapping("/api/communities")
@@ -26,27 +27,78 @@ public class CommunityController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> get(@PathVariable Long id) {
+    public ResponseEntity<?> get(@PathVariable String id) {
         return ResponseEntity.ok(communityService.getCommunity(id));
     }
 
     @GetMapping("/{id}/posts")
-    public ResponseEntity<?> getPosts(@PathVariable Long id) {
+    public ResponseEntity<?> getPosts(@PathVariable String id) {
         return ResponseEntity.ok(communityService.getCommunityPosts(id));
     }
 
     @PostMapping("/{id}/posts")
     public ResponseEntity<?> createPost(
-            @PathVariable Long id,
+            @PathVariable String id,
             @AuthenticationPrincipal UserDetails ud,
             @RequestBody Map<String, String> body) {
         User author = userService.getByEmail(ud.getUsername());
-        return ResponseEntity.ok(communityService.createPost(id, author, body.get("content"), body.get("imageUrl")));
+        boolean isAnonymous = body.containsKey("isAnonymous") && Boolean.parseBoolean(body.get("isAnonymous"));
+        return ResponseEntity.ok(communityService.createPost(id, author, body.get("content"), body.get("imageUrl"), isAnonymous));
+    }
+
+    @PatchMapping("/posts/{postId}")
+    public ResponseEntity<?> updatePost(
+            @PathVariable String postId,
+            @AuthenticationPrincipal UserDetails ud,
+            @RequestBody Map<String, String> body) {
+        User user = userService.getByEmail(ud.getUsername());
+        return ResponseEntity.ok(communityService.updatePost(postId, user.getId(), body.get("content")));
+    }
+
+    @DeleteMapping("/posts/{postId}")
+    public ResponseEntity<?> deletePost(
+            @PathVariable String postId,
+            @AuthenticationPrincipal UserDetails ud) {
+        User user = userService.getByEmail(ud.getUsername());
+        communityService.deletePost(postId, user.getId());
+        return ResponseEntity.ok(Collections.singletonMap("message", "Post deleted"));
+    }
+
+    @PostMapping("/posts/{postId}/like")
+    public ResponseEntity<?> likePost(
+            @PathVariable String postId,
+            @AuthenticationPrincipal UserDetails ud) {
+        User user = userService.getByEmail(ud.getUsername());
+        return ResponseEntity.ok(communityService.toggleLikePost(postId, user));
+    }
+
+    @GetMapping("/feed")
+    public ResponseEntity<?> getFeed(@AuthenticationPrincipal UserDetails ud) {
+        User user = userService.getByEmail(ud.getUsername());
+        return ResponseEntity.ok(communityService.getJoinedFeed(user));
+    }
+
+    @PostMapping("/{id}/join")
+    public ResponseEntity<?> join(
+            @PathVariable String id,
+            @AuthenticationPrincipal UserDetails ud) {
+        User user = userService.getByEmail(ud.getUsername());
+        communityService.joinCommunity(id, user);
+        return ResponseEntity.ok(Collections.singletonMap("message", "Joined"));
+    }
+
+    @PostMapping("/{id}/leave")
+    public ResponseEntity<?> leave(
+            @PathVariable String id,
+            @AuthenticationPrincipal UserDetails ud) {
+        User user = userService.getByEmail(ud.getUsername());
+        communityService.leaveCommunity(id, user);
+        return ResponseEntity.ok(Collections.singletonMap("message", "Left"));
     }
 
     @PostMapping("/posts/{postId}/comments")
     public ResponseEntity<?> addComment(
-            @PathVariable Long postId,
+            @PathVariable String postId,
             @AuthenticationPrincipal UserDetails ud,
             @RequestBody Map<String, String> body) {
         User author = userService.getByEmail(ud.getUsername());
@@ -54,7 +106,7 @@ public class CommunityController {
     }
 
     @GetMapping("/posts/{postId}/comments")
-    public ResponseEntity<?> getComments(@PathVariable Long postId) {
+    public ResponseEntity<?> getComments(@PathVariable String postId) {
         return ResponseEntity.ok(communityService.getPostComments(postId));
     }
 }

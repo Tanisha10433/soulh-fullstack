@@ -1,7 +1,7 @@
 package com.soulh.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import jakarta.persistence.*;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -9,30 +9,30 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "users")
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@org.springframework.data.mongodb.core.mapping.Document
 public class User {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @org.springframework.data.annotation.Id
+    
+    private String id;
 
-    @Column(nullable = false, unique = true)
+    
     private String email;
 
     @JsonIgnore // NEVER return password in API responses
-    @Column(nullable = false)
+    
     private String password;
 
-    @Column(nullable = false)
+    
     private String name;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    
+    
     private Role role;
 
     // Profile fields
@@ -41,18 +41,34 @@ public class User {
     private String qualification;
     private String hospital;
 
-    @Column(nullable = false)
+    
     @Builder.Default
     private boolean isPublicProfile = true;
+
+    // Fine-grained privacy settings
+    @Builder.Default
+    private boolean showInSearch = true;
+    @Builder.Default
+    private boolean showIllness = true;
+    @Builder.Default
+    private boolean allowDirectMessages = true;
+
+    // OAuth / OIDC support
+    private String oauthProvider;  // "google", "github", null for email
+    private String oauthId;        // provider's subject ID
+
+    // E2E encryption public key (device-generated, uploaded on first login)
+    
+    private String e2ePublicKey;
 
     // Doctor verification badge
     @Builder.Default
     private boolean isVerified = false;
 
-    @Column(name = "created_at", updatable = false)
+    
     private LocalDateTime createdAt;
 
-    @PrePersist
+    
     protected void onCreate() {
         createdAt = LocalDateTime.now();
     }
